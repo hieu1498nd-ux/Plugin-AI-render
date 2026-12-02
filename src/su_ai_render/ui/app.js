@@ -33,6 +33,28 @@
   }
 
   let toastTimer = null;
+  let reconnectTimer = null;
+  let reconnectTries = 0;
+
+  function stopAutoReconnect() {
+    if (reconnectTimer) {
+      clearInterval(reconnectTimer);
+      reconnectTimer = null;
+    }
+    reconnectTries = 0;
+  }
+
+  function startAutoReconnect() {
+    stopAutoReconnect();
+    reconnectTimer = setInterval(() => {
+      reconnectTries += 1;
+      if (state.connected || reconnectTries > 18) {
+        stopAutoReconnect();
+        return;
+      }
+      callRuby('test_connection', $('serverUrlInput').value);
+    }, 3000);
+  }
   function showToast(msg, type) {
     const el = $('toastBanner');
     el.textContent = msg;
@@ -244,9 +266,12 @@
         case 'connection_result':
           if (payload.connected) {
             state.connected = true;
+            stopAutoReconnect();
+            if (payload.server_url) $('serverUrlInput').value = payload.server_url;
             const vramGb = (payload.vram_total_mb / 1024).toFixed(1);
             $('connBadge').className = 'conn-badge connected';
             $('connBadgeText').textContent = `Đã kết nối · ${vramGb}GB VRAM`;
+            if ($('btnTopLaunchComfy')) $('btnTopLaunchComfy').classList.add('hidden');
 
             const lowVramHint = payload.vram_total_mb > 0 && payload.vram_total_mb <= 5000
               ? '<br/><span style="color:#fbbf24;">★ Phát hiện GPU ≤ 4GB VRAM (VD: GTX 1650 Ti): Khuyên dùng SD 1.5, độ phân giải 512–768px và chạy ComfyUI với cờ --lowvram.</span>'
@@ -281,8 +306,20 @@
             state.connected = false;
             $('connBadge').className = 'conn-badge disconnected';
             $('connBadgeText').textContent = 'Chưa kết nối ComfyUI';
-            $('gpuDetails').textContent = payload.error || 'Không thể kết nối ComfyUI.';
+            if ($('btnTopLaunchComfy')) $('btnTopLaunchComfy').classList.remove('hidden');
+            const launchTip = payload.can_launch
+              ? `<br/><span style="color:#38bdf8;">★ Đã phát hiện ${escapeHtml(payload.detected_type)} trên máy — bấm nút <b>Bật ComfyUI</b> để khởi động tự động!</span>`
+              : '';
+            $('gpuDetails').innerHTML = escapeHtml(payload.error || 'Không thể kết nối ComfyUI.') + launchTip;
           }
+          break;
+
+        case 'comfy_launching':
+          if (payload.server_url) $('serverUrlInput').value = payload.server_url;
+          $('connBadge').className = 'conn-badge testing';
+          $('connBadgeText').textContent = 'Đang khởi động ComfyUI...';
+          showToast(`Đang mở ${payload.type} trên cổng ${payload.port}. Tự động kết nối lại sau vài giây...`, 'success');
+          startAutoReconnect();
           break;
 
         case 'viewport_captured':
@@ -450,6 +487,15 @@
     // Action buttons
     $('btnTestConn').addEventListener('click', () => {
       callRuby('test_connection', $('serverUrlInput').value);
+    });
+
+    ['btnLaunchComfy', 'btnTopLaunchComfy'].forEach((id) => {
+      const btn = $(id);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          callRuby('launch_comfyui');
+        });
+      }
     });
 
     $('btnQuickCapture').addEventListener('click', () => {

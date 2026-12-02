@@ -11,6 +11,7 @@ require_relative 'viewport_capture'
 require_relative 'presets'
 require_relative 'history_manager'
 require_relative 'comfy_client'
+require_relative 'comfy_launcher'
 require_relative 'workflow_builder'
 
 module SUAiRender
@@ -85,6 +86,10 @@ module SUAiRender
         handle_test_connection(server_url.to_s)
       end
 
+      dialog.add_action_callback('launch_comfyui') do |_ctx|
+        handle_launch_comfyui
+      end
+
       dialog.add_action_callback('capture_viewport') do |_ctx, json_str|
         opts = parse_json_safe(json_str)
         handle_capture_viewport(opts)
@@ -147,17 +152,51 @@ module SUAiRender
 
       Thread.new do
         begin
-          client = ComfyClient.new(url, open_timeout: 6, read_timeout: 15)
+          client = ComfyClient.new(url, open_timeout: 5, read_timeout: 15)
           info = client.health_check
           enqueue_event('connection_result', info)
         rescue StandardError => e
-          enqueue_event('connection_result', {
-            'connected' => false,
-            'server_url' => url,
-            'error' => e.message
-          })
+          # Auto-probe ComfyUI Desktop default port (8000) if 8188 failed locally
+          fallback_info = try_local_port_fallback(url)
+          if fallback_info
+            Config.save({ 'server_url' => fallback_info['server_url'] })
+            enqueue_event('connection_result', fallback_info)
+          else
+            detected = ComfyLauncher.detect_installation
+            enqueue_event('connection_result', {
+              'connected' => false,
+              'server_url' => url,
+              'can_launch' => !detected.nil?,
+              'detected_type' => detected ? detected['type'] : nil,
+              'error' => e.message
+            })
+          end
         end
       end
+    end
+
+    def try_local_port_fallback(url)
+      alt = case url
+            when %r{\Ahttp://(127\.0\.0\.1|localhost):8188\z}i
+              'http://127.0.0.1:8000'
+            when %r{\Ahttp://(127\.0\.0\.1|localhost):8000\z}i
+              'http://127.0.0.1:8188'
+            else
+              nil
+            end
+      return nil unless alt
+
+      ComfyClient.new(alt, open_timeout: 2, read_timeout: 8).health_check
+    rescue StandardError
+      nil
+    end
+
+    def handle_launch_comfyui
+      info = ComfyLauncher.launch!(port: 8188)
+      Config.save({ 'server_url' => info['server_url'] })
+      push_event('comfy_launching', info)
+    rescue StandardError => e
+      push_event('error', { 'message' => e.message })
     end
 
     def handle_start_render(opts)

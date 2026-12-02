@@ -23,6 +23,9 @@
           <span class="dot"></span>
           <span id="connBadgeText">Chưa kết nối ComfyUI</span>
         </div>
+        <button id="btnTopLaunchComfy" class="btn btn-primary" title="Tu dong khoi dong ComfyUI voi co toi uu GTX 1650 Ti">
+          Bật ComfyUI
+        </button>
         <button id="btnQuickCapture" class="btn btn-secondary" title="Chup khung nhin SketchUp hien tai">
           Chụp Viewport
         </button>
@@ -159,7 +162,12 @@
               <input id="serverUrlInput" type="text" value="http://127.0.0.1:8188" placeholder="http://127.0.0.1:8188" />
               <button id="btnTestConn" class="btn btn-primary">Kết nối</button>
             </div>
-            <p class="hint-text">Chạy local: <code>http://127.0.0.1:8188</code> · Hoặc dán URL ComfyUI từ LAN / Colab / RunPod.</p>
+            <div class="compact-mt">
+              <button id="btnLaunchComfy" type="button" class="btn btn-secondary full-width">
+                Khởi động ComfyUI Local (Tự động --lowvram --fp32-vae)
+              </button>
+            </div>
+            <p class="hint-text">Chạy local: <code>http://127.0.0.1:8188</code> (hoặc <code>:8000</code>) · Hoặc dán URL ComfyUI từ LAN / Colab / RunPod.</p>
           </div>
 
           <div id="gpuCard" class="info-card">
