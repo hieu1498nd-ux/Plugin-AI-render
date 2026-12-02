@@ -1,0 +1,16 @@
+# Build outputs
+dist/
+*.rbz
+
+# Temporary renders and caches
+renders/
+tmp/
+*.log
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
