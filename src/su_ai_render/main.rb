@@ -78,7 +78,7 @@ module SUAiRender
           saved = Config.save(parsed)
           push_event('settings_saved', saved)
         rescue StandardError => e
-          push_event('error', { 'message' => "Loi luu cau hinh: #{e.message}" })
+          push_event('error', { 'message' => "Không thể lưu cấu hình: #{e.message}" })
         end
       end
 
@@ -201,7 +201,7 @@ module SUAiRender
 
     def handle_start_render(opts)
       if job_running?
-        push_event('error', { 'message' => 'Dang co tien trinh render chay. Hay doi hoan tat hoac bam Huy.' })
+        push_event('error', { 'message' => 'Đang có lượt kết xuất chạy. Hãy đợi hoàn tất hoặc bấm Dừng lại.' })
         return
       end
 
@@ -235,7 +235,7 @@ module SUAiRender
       push_event('render_status', {
         'state' => 'starting',
         'progress' => 10,
-        'message' => 'Dang tai anh viewport len ComfyUI...'
+        'message' => 'Đang gửi ảnh khung nhìn lên ComfyUI...'
       })
 
       Thread.new do
@@ -258,7 +258,7 @@ module SUAiRender
       enqueue_event('render_status', {
         'state' => 'building',
         'progress' => 20,
-        'message' => 'Dang tao workflow va dua vao hang doi ComfyUI...'
+        'message' => 'Đang chuẩn bị quy trình xử lý AI...'
       })
 
       workflow, resolved_seed = WorkflowBuilder.build(settings, uploaded_name)
@@ -269,7 +269,7 @@ module SUAiRender
       enqueue_event('render_status', {
         'state' => 'queued',
         'progress' => 30,
-        'message' => "Da nhan lenh (ID: #{prompt_id[0, 8]}). Dang render tren ComfyUI..."
+        'message' => 'Đã đưa vào hàng đợi, bắt đầu kết xuất ảnh...'
       })
 
       output_info = poll_for_result(client, prompt_id, job_token, started_at)
@@ -278,7 +278,7 @@ module SUAiRender
       enqueue_event('render_status', {
         'state' => 'downloading',
         'progress' => 92,
-        'message' => 'Dang tai anh ket qua tu ComfyUI...'
+        'message' => 'Đang tải ảnh kết quả về máy...'
       })
 
       image_bytes = client.download_image(
@@ -341,10 +341,10 @@ module SUAiRender
       tick = 0
 
       loop do
-        raise 'Da huy render.' if job_cancelled?(job_token)
+        raise 'Đã dừng lượt kết xuất.' if job_cancelled?(job_token)
 
         elapsed = (Time.now - started_at).round
-        raise 'Het thoi gian cho ComfyUI (qua 15 phut).' if elapsed > max_wait_sec
+        raise 'Hết thời gian chờ ComfyUI (quá 15 phút).' if elapsed > max_wait_sec
 
         history = client.get_history(prompt_id)
         if history.is_a?(Hash) && history[prompt_id].is_a?(Hash)
@@ -359,19 +359,18 @@ module SUAiRender
         end
 
         tick += 1
-        # Update progress estimate gently while waiting
         if (tick % 2).zero?
           queue = client.get_queue
           running_ids = extract_queue_ids(queue['queue_running'])
           pending_ids = extract_queue_ids(queue['queue_pending'])
           state_msg = if running_ids.include?(prompt_id)
-                        "ComfyUI dang render... (#{elapsed}s)"
+                        "Đang kết xuất ảnh trên GPU... (#{elapsed} giây)"
                       elsif pending_ids.include?(prompt_id)
-                        "Dang xep hang trong ComfyUI... (#{elapsed}s)"
+                        "Đang chờ đến lượt xử lý... (#{elapsed} giây)"
                       else
-                        "Dang cho ket qua ComfyUI... (#{elapsed}s)"
+                        "Đang đợi phản hồi từ ComfyUI... (#{elapsed} giây)"
                       end
-          est_progress = [35 + (elapsed * 0.9).to_i, 88].min
+          est_progress = [35 + (elapsed * 0.5).to_i, 88].min
           enqueue_event('render_status', {
             'state' => 'rendering',
             'progress' => est_progress,
@@ -410,10 +409,10 @@ module SUAiRender
         err_msg = msgs.find { |m| m.is_a?(Array) && m[0] == 'execution_error' }
         if err_msg && err_msg[1].is_a?(Hash)
           ex = err_msg[1]
-          return "ComfyUI gap loi tai node #{ex['node_type']}: #{ex['exception_message']}"
+          return "ComfyUI báo lỗi tại bước #{ex['node_type']}: #{ex['exception_message']}"
         end
       end
-      'ComfyUI bao loi trong qua trinh thuc thi (kiem tra console ComfyUI, co the thieu VRAM).'
+      'ComfyUI gặp lỗi trong quá trình xử lý (hãy kiểm tra cửa sổ ComfyUI, có thể thiếu bộ nhớ VRAM).'
     end
 
     def handle_cancel_render
@@ -431,25 +430,25 @@ module SUAiRender
         end
       end
 
-      push_event('render_cancelled', { 'message' => 'Da gui lenh huy render toi ComfyUI.' })
+      push_event('render_cancelled', { 'message' => 'Đã gửi lệnh dừng kết xuất tới ComfyUI.' })
     end
 
     def handle_save_image_as(source_path)
       src = source_path.empty? ? @last_output_path.to_s : source_path
       if src.empty? || !File.exist?(src)
-        push_event('error', { 'message' => 'Chua co anh render de luu.' })
+        push_event('error', { 'message' => 'Chưa có ảnh kết xuất để lưu.' })
         return
       end
 
       default_name = File.basename(src)
-      dest = UI.savepanel('Luu anh AI Render', File.dirname(src), default_name)
+      dest = UI.savepanel('Lưu ảnh kết xuất AI', File.dirname(src), default_name)
       return unless dest
 
       dest = "#{dest}.png" unless dest.downcase.end_with?('.png')
       FileUtils.cp(src, dest)
-      push_event('info', { 'message' => "Da luu anh thanh cong: #{dest}" })
+      push_event('info', { 'message' => "Đã lưu ảnh tại: #{dest}" })
     rescue StandardError => e
-      push_event('error', { 'message' => "Loi luu file: #{e.message}" })
+      push_event('error', { 'message' => "Không thể lưu tệp ảnh: #{e.message}" })
     end
 
     def handle_load_history_item(item)
@@ -459,7 +458,7 @@ module SUAiRender
       in_url   = HistoryManager.file_to_data_url(in_path)
 
       if out_url.nil?
-        push_event('error', { 'message' => 'File anh khong con ton tai tren o dia.' })
+        push_event('error', { 'message' => 'Tệp ảnh này không còn tồn tại trên máy.' })
         return
       end
 
@@ -552,14 +551,14 @@ module SUAiRender
   unless file_loaded?(__FILE__)
     ext_menu = UI.menu('Extensions')
     submenu = ext_menu.add_submenu(EXTENSION_NAME)
-    submenu.add_item('Mo AI Render Studio') { SUAiRender.controller.show_dialog }
-    submenu.add_item('Chup Viewport & Render') { SUAiRender.controller.quick_capture_and_show }
-    submenu.add_item('Mo thu muc anh da Render') { SUAiRender.controller.open_renders_folder }
+    submenu.add_item('Mở cửa sổ Kết xuất Ảnh AI') { SUAiRender.controller.show_dialog }
+    submenu.add_item('Chụp khung nhìn & Kết xuất nhanh') { SUAiRender.controller.quick_capture_and_show }
+    submenu.add_item('Mở thư mục ảnh đã lưu') { SUAiRender.controller.open_renders_folder }
 
     toolbar = UI::Toolbar.new(EXTENSION_NAME)
-    cmd = UI::Command.new('AI Render Studio') { SUAiRender.controller.show_dialog }
-    cmd.tooltip = 'Mo AI Render Studio (ComfyUI - Mien phi, khong credit)'
-    cmd.status_bar_text = 'Render kien truc AI tu viewport SketchUp 2022 bang ComfyUI'
+    cmd = UI::Command.new('Kết xuất Ảnh AI') { SUAiRender.controller.show_dialog }
+    cmd.tooltip = 'Mở Kết xuất Ảnh AI (ComfyUI — Miễn phí, không tính credit)'
+    cmd.status_bar_text = 'Kết xuất phối cảnh kiến trúc bằng AI từ khung nhìn SketchUp 2022'
     icon_path = File.join(__dir__, 'assets', 'icon.svg')
     if File.exist?(icon_path)
       cmd.small_icon = icon_path

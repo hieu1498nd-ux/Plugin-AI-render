@@ -58,7 +58,7 @@ module SUAiRender
 
     # Uploads a local PNG file to ComfyUI's input directory via multipart/form-data.
     def upload_image(filepath, overwrite: true)
-      raise "Khong tim thay file anh: #{filepath}" unless File.exist?(filepath)
+      raise "Không tìm thấy tệp ảnh: #{filepath}" unless File.exist?(filepath)
 
       uri = URI.parse("#{@base_url}/upload/image")
       boundary = "----SUAiRenderBoundary#{SecureRandom.hex(12)}"
@@ -83,9 +83,9 @@ module SUAiRender
       req.body = body
 
       resp = perform_request(uri, req)
-      data = parse_json_response(resp, 'Upload anh that bai')
+      data = parse_json_response(resp, 'Tải ảnh lên ComfyUI thất bại')
       unless data['name']
-        raise "ComfyUI khong tra ve ten file sau khi upload: #{resp.body}"
+        raise "ComfyUI không trả về tên ảnh sau khi tải lên: #{resp.body}"
       end
 
       data
@@ -103,16 +103,16 @@ module SUAiRender
       req.body = JSON.generate(payload)
 
       resp = perform_request(uri, req)
-      data = parse_json_response(resp, 'Gui lenh render that bai')
+      data = parse_json_response(resp, 'Gửi yêu cầu kết xuất thất bại')
 
       if data['error']
         details = format_node_errors(data['node_errors'])
         msg = data['error'].is_a?(Hash) ? (data['error']['message'] || data['error'].to_s) : data['error'].to_s
-        raise "Loi workflow ComfyUI: #{msg}#{details}"
+        raise "Lỗi quy trình ComfyUI: #{msg}#{details}"
       end
 
       prompt_id = data['prompt_id']
-      raise "ComfyUI khong tra ve prompt_id: #{resp.body}" unless prompt_id
+      raise "ComfyUI không trả về mã tác vụ: #{resp.body}" unless prompt_id
 
       prompt_id
     end
@@ -140,7 +140,7 @@ module SUAiRender
       req = Net::HTTP::Get.new(uri.request_uri)
       resp = perform_request(uri, req)
       unless resp.is_a?(Net::HTTPSuccess)
-        raise "Khong tai duoc anh ket qua (HTTP #{resp.code})."
+        raise "Không tải được ảnh kết quả (HTTP #{resp.code})."
       end
 
       resp.body.dup.force_encoding(Encoding::BINARY)
@@ -162,7 +162,7 @@ module SUAiRender
       uri = URI.parse("#{@base_url}#{path}")
       req = Net::HTTP::Get.new(uri.request_uri)
       resp = perform_request(uri, req)
-      parse_json_response(resp, "Loi goi API #{path}")
+      parse_json_response(resp, "Lỗi gọi máy chủ #{path}")
     end
 
     def fetch_input_choices(node_class, input_name)
@@ -198,7 +198,7 @@ module SUAiRender
       end
       http.request(req)
     rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError, Net::OpenTimeout => e
-      raise "Khong ket noi duoc toi ComfyUI tai #{@base_url} (#{e.message}). Hay kiem tra ComfyUI da bat chua."
+      raise "Chưa kết nối được với ComfyUI tại #{@base_url}. Hãy bấm nút Bật máy chủ AI hoặc kiểm tra ComfyUI đã mở chưa."
     end
 
     def parse_json_response(resp, error_prefix)

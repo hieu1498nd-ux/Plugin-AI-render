@@ -89,7 +89,7 @@ module SUAiRender
     def launch!(port: 8188)
       install = detect_installation
       unless install
-        raise 'Khong tim thay ComfyUI tren may. Hay cai ComfyUI Desktop hoac ComfyUI Portable (xem docs/GTX_1650TI_SETUP.md).'
+        raise 'Không tìm thấy ComfyUI trên máy. Hãy cài đặt ComfyUI Desktop hoặc ComfyUI Portable (xem docs/GTX_1650TI_SETUP.md).'
       end
 
       py_win   = install['python'].tr('/', '\\')

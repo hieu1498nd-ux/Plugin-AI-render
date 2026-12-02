@@ -28,7 +28,7 @@
         window.sketchup[action](JSON.stringify(payload));
       }
     } else {
-      console.log('[Preview Mode -> Ruby]', action, payload);
+      console.log('[Xem trước -> Ruby]', action, payload);
     }
   }
 
@@ -55,6 +55,7 @@
       callRuby('test_connection', $('serverUrlInput').value);
     }, 3000);
   }
+
   function showToast(msg, type) {
     const el = $('toastBanner');
     el.textContent = msg;
@@ -89,8 +90,8 @@
 
   function collectSettings() {
     const ckpt = $('checkpointSelect').value || $('checkpointManual').value.trim();
-    const vae  = $('vaeSelect').value || $('vaeManual').value.trim();
-    const cn   = $('controlnetSelect').value || $('controlnetManual').value.trim();
+    const vae = $('vaeSelect').value || $('vaeManual').value.trim();
+    const cn = $('controlnetSelect').value || $('controlnetManual').value.trim();
     const tileCn = $('tileCnSelect').value || $('tileCnManual').value.trim();
     return {
       server_url: $('serverUrlInput').value.trim(),
@@ -213,7 +214,7 @@
     $('progressBarWrap').classList.toggle('hidden', !active);
     if (active) {
       $('progressFill').style.width = `${progress || 10}%`;
-      $('progressMessage').textContent = message || 'Đang render...';
+      $('progressMessage').textContent = message || 'Đang kết xuất ảnh...';
     }
   }
 
@@ -222,25 +223,26 @@
     $('historyCount').textContent = state.history.length;
     const box = $('historyList');
     if (!state.history.length) {
-      box.innerHTML = '<div class="empty-note">Chưa có ảnh render nào.</div>';
+      box.innerHTML = '<p class="empty-note">Chưa có ảnh kết xuất nào trong danh sách.</p>';
       return;
     }
     box.innerHTML = '';
     state.history.forEach((item) => {
-      const div = document.createElement('div');
-      div.className = 'history-item';
-      div.innerHTML = `
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'history-item';
+      btn.innerHTML = `
         <div class="history-item-top">
-          <span>${escapeHtml(item.output_name || 'AI Render')}</span>
-          <span>${item.elapsed_sec || 0}s</span>
+          <span>${escapeHtml(item.output_name || 'Ảnh kết xuất AI')}</span>
+          <span>${item.elapsed_sec || 0} giây</span>
         </div>
-        <div class="history-item-meta">${escapeHtml(item.created_at || '')} · ${item.width}×${item.height} · Seed ${item.seed}</div>
+        <div class="history-item-meta">${escapeHtml(item.created_at || '')} · ${item.width}×${item.height} · Mã ${item.seed}</div>
         <div class="history-item-prompt">${escapeHtml(item.prompt || '')}</div>
       `;
-      div.addEventListener('click', () => {
+      btn.addEventListener('click', () => {
         callRuby('load_history_item', item);
       });
-      box.appendChild(div);
+      box.appendChild(btn);
     });
   }
 
@@ -252,7 +254,6 @@
       .replace(/"/g, '&quot;');
   }
 
-  // Event Receiver from SketchUp Ruby
   window.SUAiRender = {
     receive: function (eventName, payload) {
       switch (eventName) {
@@ -269,13 +270,12 @@
             state.hasBefore = true;
             updateStageDisplay();
           }
-          // Auto-check local ComfyUI silently on startup
           callRuby('test_connection', $('serverUrlInput').value);
           break;
 
         case 'connection_testing':
           $('connBadge').className = 'conn-badge testing';
-          $('connBadgeText').textContent = 'Đang kết nối ComfyUI...';
+          $('connBadgeText').textContent = 'Đang kết nối máy chủ...';
           break;
 
         case 'connection_result':
@@ -283,45 +283,45 @@
             state.connected = true;
             stopAutoReconnect();
             if (payload.server_url) $('serverUrlInput').value = payload.server_url;
-            const vramGb = (payload.vram_total_mb / 1024).toFixed(1);
+            const vramGb = (payload.vram_total_mb / 1024).toFixed(1).replace('.', ',');
             $('connBadge').className = 'conn-badge connected';
-            $('connBadgeText').textContent = `Đã kết nối · ${vramGb}GB VRAM`;
+            $('connBadgeText').textContent = `Đã kết nối · ${vramGb} GB VRAM`;
             if ($('btnTopLaunchComfy')) $('btnTopLaunchComfy').classList.add('hidden');
 
             const lowVramHint = payload.vram_total_mb > 0 && payload.vram_total_mb <= 5000
-              ? '<br/><span style="color:#fbbf24;">★ Phát hiện GPU ≤ 4GB VRAM (VD: GTX 1650 Ti): Khuyên dùng SD 1.5, độ phân giải 512–768px và chạy ComfyUI với cờ --lowvram.</span>'
+              ? '<span class="info-tip">Gợi ý cho GPU 4 GB VRAM: dùng kích thước 512–768 px và giữ chế độ tăng nét 1,5× để đạt độ nét cao mà không tràn bộ nhớ.</span>'
               : '';
 
             $('gpuDetails').innerHTML =
-              `<b>GPU:</b> ${escapeHtml(payload.gpu_name)}<br/>` +
-              `<b>VRAM:</b> ${payload.vram_free_mb} / ${payload.vram_total_mb} MB · <b>RAM:</b> ${payload.ram_total_mb} MB<br/>` +
-              `<b>ComfyUI:</b> v${escapeHtml(payload.comfyui_version)} · <b>Checkpoints:</b> ${(payload.checkpoints || []).length} · <b>ControlNets:</b> ${(payload.controlnets || []).length}` +
+              `<strong>Card đồ họa:</strong> ${escapeHtml(payload.gpu_name)}<br/>` +
+              `<strong>VRAM trống:</strong> ${payload.vram_free_mb} / ${payload.vram_total_mb} MB · <strong>RAM:</strong> ${payload.ram_total_mb} MB<br/>` +
+              `<strong>ComfyUI:</strong> v${escapeHtml(payload.comfyui_version)} · <strong>Mô hình chính:</strong> ${(payload.checkpoints || []).length} · <strong>ControlNet:</strong> ${(payload.controlnets || []).length}` +
               lowVramHint;
 
             const curCkpt = $('checkpointManual').value.trim() || state.settings.checkpoint;
             const ckpts = payload.checkpoints || [];
             const chosenCkpt = ckpts.includes(curCkpt) ? curCkpt : (ckpts[0] || '');
-            populateSelect($('checkpointSelect'), ckpts, chosenCkpt, ckpts.length ? null : '-- Không tìm thấy Checkpoint --');
+            populateSelect($('checkpointSelect'), ckpts, chosenCkpt, ckpts.length ? null : '-- Chưa có mô hình chính --');
             if (chosenCkpt) $('checkpointManual').value = chosenCkpt;
 
             const vaes = (payload.vaes || []).filter((v) => v !== 'pixel_space');
             const curVae = $('vaeManual').value.trim() || state.settings.vae_model;
             const autoVae = vaes.find((v) => v.toLowerCase().includes('ft-mse')) || vaes[0] || '';
             const chosenVae = vaes.includes(curVae) ? curVae : autoVae;
-            populateSelect($('vaeSelect'), vaes, chosenVae, '-- Dùng VAE mặc định của Checkpoint --');
+            populateSelect($('vaeSelect'), vaes, chosenVae, '-- Dùng bộ giải mã sẵn trong mô hình chính --');
             if (chosenVae) $('vaeManual').value = chosenVae;
 
             const cns = payload.controlnets || [];
             const curTile = $('tileCnManual').value.trim() || state.settings.tile_controlnet_model;
             const autoTile = cns.find((c) => c.toLowerCase().includes('tile')) || '';
             const chosenTile = cns.includes(curTile) ? curTile : autoTile;
-            populateSelect($('tileCnSelect'), cns, chosenTile, '-- Không dùng ControlNet Tile --');
+            populateSelect($('tileCnSelect'), cns, chosenTile, '-- Không sử dụng --');
             if (chosenTile) $('tileCnManual').value = chosenTile;
 
             const curCn = $('controlnetManual').value.trim() || state.settings.controlnet_model;
             const autoCanny = cns.find((c) => c.toLowerCase().includes('canny')) || cns[0] || '';
             const chosenCn = cns.includes(curCn) ? curCn : autoCanny;
-            populateSelect($('controlnetSelect'), cns, chosenCn, '-- Không dùng ControlNet --');
+            populateSelect($('controlnetSelect'), cns, chosenCn, '-- Không sử dụng --');
             if (chosenCn) $('controlnetManual').value = chosenCn;
 
             if (payload.samplers && payload.samplers.length) {
@@ -330,31 +330,31 @@
             if (payload.schedulers && payload.schedulers.length) {
               populateSelect($('schedulerSelect'), payload.schedulers, state.settings.scheduler || 'karras', null);
             }
-            showToast('Kết nối ComfyUI thành công!', 'success');
+            showToast('Đã kết nối ComfyUI thành công.', 'success');
           } else {
             state.connected = false;
             $('connBadge').className = 'conn-badge disconnected';
-            $('connBadgeText').textContent = 'Chưa kết nối ComfyUI';
+            $('connBadgeText').textContent = 'Chưa kết nối máy chủ';
             if ($('btnTopLaunchComfy')) $('btnTopLaunchComfy').classList.remove('hidden');
             const launchTip = payload.can_launch
-              ? `<br/><span style="color:#38bdf8;">★ Đã phát hiện ${escapeHtml(payload.detected_type)} trên máy — bấm nút <b>Bật ComfyUI</b> để khởi động tự động!</span>`
+              ? `<span class="info-tip">Đã tìm thấy ${escapeHtml(payload.detected_type)} trên máy. Bấm nút “Bật máy chủ AI” để khởi động tự động.</span>`
               : '';
-            $('gpuDetails').innerHTML = escapeHtml(payload.error || 'Không thể kết nối ComfyUI.') + launchTip;
+            $('gpuDetails').innerHTML = escapeHtml(payload.error || 'Chưa kết nối được với máy chủ ComfyUI.') + launchTip;
           }
           break;
 
         case 'comfy_launching':
           if (payload.server_url) $('serverUrlInput').value = payload.server_url;
           $('connBadge').className = 'conn-badge testing';
-          $('connBadgeText').textContent = 'Đang khởi động ComfyUI...';
-          showToast(`Đang mở ${payload.type} trên cổng ${payload.port}. Tự động kết nối lại sau vài giây...`, 'success');
+          $('connBadgeText').textContent = 'Đang khởi động máy chủ AI...';
+          showToast(`Đang khởi động ${payload.type} tại cổng ${payload.port}. Hệ thống sẽ tự kết nối sau vài giây.`, 'success');
           startAutoReconnect();
           break;
 
         case 'viewport_captured':
           $('imgBefore').src = payload.data_url;
           state.hasBefore = true;
-          $('metaInfo').textContent = `Viewport: ${payload.width}×${payload.height}px`;
+          $('metaInfo').textContent = `Khung nhìn: ${payload.width} × ${payload.height} px`;
           $('dimBadge').textContent = `${payload.width} × ${payload.height}`;
           updateStageDisplay();
           break;
@@ -371,22 +371,22 @@
           state.lastSeed = payload.seed;
           state.lastOutputPath = payload.output_path || '';
           $('btnSaveAs').disabled = false;
-          $('metaInfo').textContent = `Xong trong ${payload.elapsed_sec}s · ${payload.width}×${payload.height} · Seed ${payload.seed}`;
+          $('metaInfo').textContent = `Hoàn tất trong ${payload.elapsed_sec} giây · ${payload.width} × ${payload.height} px · Mã ${payload.seed}`;
           if (payload.history) renderHistoryList(payload.history);
           setViewMode(state.hasBefore ? 'compare' : 'after');
-          showToast(`Render hoàn tất (${payload.elapsed_sec}s)! Ảnh đã lưu tự động.`, 'success');
+          showToast(`Đã kết xuất xong trong ${payload.elapsed_sec} giây và tự động lưu vào thư mục ảnh.`, 'success');
           break;
 
         case 'render_cancelled':
           setRenderingState(false);
-          $('metaInfo').textContent = 'Đã hủy render';
-          showToast(payload.message || 'Đã hủy render.', '');
+          $('metaInfo').textContent = 'Đã dừng kết xuất';
+          showToast(payload.message || 'Đã dừng lượt kết xuất.', '');
           break;
 
         case 'render_error':
           setRenderingState(false);
-          $('metaInfo').textContent = 'Lỗi render';
-          showToast(payload.message || 'Render thất bại.', 'error');
+          $('metaInfo').textContent = 'Kết xuất chưa thành công';
+          showToast(payload.message || 'Không thể hoàn tất lượt kết xuất.', 'error');
           break;
 
         case 'history_item_loaded':
@@ -401,7 +401,7 @@
           state.lastSeed = payload.item.seed;
           state.lastOutputPath = payload.item.output_path || '';
           $('btnSaveAs').disabled = false;
-          $('metaInfo').textContent = `${payload.item.output_name} · ${payload.item.width}×${payload.item.height} · Seed ${payload.item.seed}`;
+          $('metaInfo').textContent = `${payload.item.output_name} · ${payload.item.width} × ${payload.item.height} px · Mã ${payload.item.seed}`;
           setViewMode(state.hasBefore ? 'compare' : 'after');
           break;
 
@@ -411,7 +411,7 @@
 
         case 'settings_saved':
           state.settings = payload;
-          showToast('Đã lưu cấu hình plugin.', 'success');
+          showToast('Đã lưu cấu hình hiện tại.', 'success');
           break;
 
         case 'info':
@@ -425,24 +425,24 @@
     }
   };
 
-  // Bind UI Events
   function bindEvents() {
-    // Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
         document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
         btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
         $('tab-' + btn.dataset.tab).classList.add('active');
       });
     });
 
-    // View mode switcher
     document.querySelectorAll('.mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
     });
 
-    // Presets
     $('presetSelect').addEventListener('change', () => {
       const preset = state.presets.find((p) => p.id === $('presetSelect').value);
       if (!preset) return;
@@ -462,10 +462,8 @@
       }
     });
 
-    // Workflow profile
     $('profileSelect').addEventListener('change', updateProfileUI);
 
-    // Fidelity mode chips
     const fidelityMap = {
       strict:   { denoise: 0.42, tile: 0.85, canny: 0.40 },
       balanced: { denoise: 0.54, tile: 0.72, canny: 0.50 },
@@ -486,7 +484,6 @@
       });
     });
 
-    // Resolution chips
     document.querySelectorAll('.res-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         document.querySelectorAll('.res-chip').forEach((c) => c.classList.remove('active'));
@@ -503,7 +500,6 @@
       });
     });
 
-    // Sliders
     $('denoiseSlider').addEventListener('input', (e) => {
       $('denoiseVal').textContent = Number(e.target.value).toFixed(2);
     });
@@ -520,20 +516,18 @@
       $('cfgVal').textContent = Number(e.target.value).toFixed(1);
     });
 
-    // Seed buttons
     $('btnRandomSeed').addEventListener('click', () => {
       $('seedInput').value = -1;
     });
     $('btnLockSeed').addEventListener('click', () => {
       if (state.lastSeed !== null) {
         $('seedInput').value = state.lastSeed;
-        showToast(`Đã khóa Seed: ${state.lastSeed}`, 'success');
+        showToast(`Đã giữ lại mã hạt giống: ${state.lastSeed}`, 'success');
       } else {
-        showToast('Chưa có seed từ lần render trước.', '');
+        showToast('Chưa có mã từ lượt kết xuất trước.', '');
       }
     });
 
-    // Sync select <-> manual fields
     $('checkpointSelect').addEventListener('change', (e) => {
       if (e.target.value) $('checkpointManual').value = e.target.value;
     });
@@ -547,7 +541,6 @@
       $('controlnetManual').value = e.target.value;
     });
 
-    // Action buttons
     $('btnTestConn').addEventListener('click', () => {
       callRuby('test_connection', $('serverUrlInput').value);
     });
@@ -589,7 +582,6 @@
       callRuby('clear_history');
     });
 
-    // Before/After drag slider
     const container = $('compareContainer');
     let dragging = false;
 

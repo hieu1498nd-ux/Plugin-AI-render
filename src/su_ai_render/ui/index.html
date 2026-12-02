@@ -3,333 +3,368 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Render Studio - SketchUp 2022 (ComfyUI)</title>
+  <title>Kết xuất Ảnh AI — SketchUp 2022</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Header -->
+    <!-- Thanh công cụ trên -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-logo">AI</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"/>
+            <polyline points="4,7.5 12,12 20,7.5"/>
+            <line x1="12" y1="12" x2="12" y2="21"/>
+          </svg>
+        </div>
         <div class="brand-text">
-          <h1>AI Render Studio</h1>
-          <span class="subtitle">SketchUp 2022 Pro · ComfyUI · 100% Miễn phí (0 Credit)</span>
+          <h1>Kết xuất Ảnh AI</h1>
+          <span class="subtitle">SketchUp 2022 · ComfyUI cục bộ · Không tính phí lượt</span>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <div id="connBadge" class="conn-badge disconnected" title="Trang thai ket noi ComfyUI">
-          <span class="dot"></span>
-          <span id="connBadgeText">Chưa kết nối ComfyUI</span>
-        </div>
-        <button id="btnTopLaunchComfy" class="btn btn-primary" title="Tu dong khoi dong ComfyUI voi co toi uu GTX 1650 Ti">
-          Bật ComfyUI
+        <span id="connBadge" class="conn-badge disconnected" role="status" aria-live="polite">
+          <span id="connBadgeText">Chưa kết nối máy chủ</span>
+        </span>
+        <button id="btnTopLaunchComfy" type="button" class="btn btn-accent">
+          Bật máy chủ AI
         </button>
-        <button id="btnQuickCapture" class="btn btn-secondary" title="Chup khung nhin SketchUp hien tai">
-          Chụp Viewport
+        <button id="btnQuickCapture" type="button" class="btn btn-secondary">
+          Chụp khung nhìn
         </button>
-        <button id="btnOpenFolder" class="btn btn-secondary" title="Mo thu muc luu anh render">
+        <button id="btnOpenFolder" type="button" class="btn btn-secondary">
           Thư mục ảnh
         </button>
-        <button id="btnSaveAs" class="btn btn-secondary" disabled title="Luu anh ket qua thanh file PNG">
-          Lưu PNG...
+        <button id="btnSaveAs" type="button" class="btn btn-secondary" disabled>
+          Lưu ảnh...
         </button>
       </div>
     </header>
 
-    <!-- Main Studio Grid -->
+    <!-- Không gian làm việc chính -->
     <main class="studio-main">
-      <!-- Left Control Sidebar -->
-      <aside class="sidebar">
-        <nav class="tabs">
-          <button class="tab-btn active" data-tab="render">Render</button>
-          <button class="tab-btn" data-tab="server">ComfyUI &amp; Model</button>
-          <button class="tab-btn" data-tab="history">Lịch sử (<span id="historyCount">0</span>)</button>
+      <!-- Bảng điều khiển bên trái -->
+      <aside class="sidebar" aria-label="Bảng điều khiển kết xuất">
+        <nav class="tabs" role="tablist" aria-label="Các mục cấu hình">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="render">Kết xuất</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="server">Máy chủ &amp; Mô hình</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="history">Lịch sử (<span id="historyCount">0</span>)</button>
         </nav>
 
-        <!-- TAB 1: RENDER -->
-        <section id="tab-render" class="tab-panel active">
+        <!-- MỤC 1: KẾT XUẤT -->
+        <section id="tab-render" class="tab-panel active" role="tabpanel">
           <div class="field-group">
-            <label for="presetSelect">Phong cách kiến trúc (Preset)</label>
+            <label for="presetSelect">Phong cách kiến trúc</label>
             <select id="presetSelect"></select>
           </div>
 
           <div class="field-group">
-            <label for="promptInput">Mô tả chi tiết (Prompt - nên dùng tiếng Anh cho kết quả tốt nhất)</label>
-            <textarea id="promptInput" rows="4" placeholder="photorealistic architectural photography..."></textarea>
-          </div>
-
-          <div class="field-group">
-            <label for="negPromptInput">Loại trừ (Negative Prompt)</label>
-            <textarea id="negPromptInput" rows="2" placeholder="cartoon, sketch, blurry..."></textarea>
-          </div>
-
-          <div class="field-group">
-            <label for="profileSelect">Chế độ Workflow</label>
-            <select id="profileSelect"></select>
-            <p id="profileDesc" class="hint-text"></p>
-          </div>
-
-          <div class="field-group">
-            <label>Mức độ giữ chi tiết gốc (Fidelity)</label>
-            <div class="res-chips">
-              <button type="button" class="chip fidelity-chip active" data-fidelity="strict">Giữ sát gốc (Chữ/Gỗ/Tượng)</button>
-              <button type="button" class="chip fidelity-chip" data-fidelity="balanced">Cân bằng (Tả thực)</button>
-              <button type="button" class="chip fidelity-chip" data-fidelity="creative">Sáng tạo (Từ khối thô)</button>
+            <span class="field-label" id="fidelityLabel">Mức độ bám sát bản vẽ gốc</span>
+            <div class="choice-row" role="group" aria-labelledby="fidelityLabel">
+              <button type="button" class="choice-btn fidelity-chip active" data-fidelity="strict">Bám sát gốc</button>
+              <button type="button" class="choice-btn fidelity-chip" data-fidelity="balanced">Cân bằng</button>
+              <button type="button" class="choice-btn fidelity-chip" data-fidelity="creative">Sáng tạo lại</button>
             </div>
+            <p class="hint-text">Chọn “Bám sát gốc” khi bản vẽ có màu gỗ, chữ hoặc chi tiết cần giữ nguyên.</p>
+          </div>
+
+          <div class="field-group">
+            <label for="promptInput">Mô tả ánh sáng &amp; vật liệu</label>
+            <textarea id="promptInput" rows="3" placeholder="Chọn phong cách ở trên hoặc nhập mô tả chi tiết..."></textarea>
+            <p class="hint-text">Mô tả tiếng Anh sẽ giúp AI hiểu chính xác nhất (tự điền sẵn khi đổi phong cách).</p>
           </div>
 
           <div class="field-group">
             <div class="label-row">
-              <label>Độ phân giải gốc (Hires 1.5x nâng lên HD 1152×768)</label>
-              <span id="dimBadge" class="mini-badge">768 × 512</span>
+              <span class="field-label" id="resLabel">Kích thước ảnh gốc</span>
+              <span id="dimBadge" class="num-pill">768 × 512</span>
             </div>
-            <div class="res-chips">
-              <button type="button" class="chip res-chip" data-w="512" data-h="512">512² (Nhanh)</button>
-              <button type="button" class="chip res-chip" data-w="640" data-h="448">640×448</button>
-              <button type="button" class="chip res-chip active" data-w="768" data-h="512">768×512 (HD)</button>
-              <button type="button" class="chip res-chip" data-w="768" data-h="768">768²</button>
-              <button type="button" class="chip res-chip" data-w="1024" data-h="768">1024×768</button>
+            <div class="choice-row wrap" role="group" aria-labelledby="resLabel">
+              <button type="button" class="choice-btn res-chip" data-w="512" data-h="512">512×512 (Nhanh)</button>
+              <button type="button" class="choice-btn res-chip" data-w="640" data-h="448">640×448</button>
+              <button type="button" class="choice-btn res-chip active" data-w="768" data-h="512">768×512 (Chuẩn)</button>
+              <button type="button" class="choice-btn res-chip" data-w="768" data-h="768">768×768</button>
+              <button type="button" class="choice-btn res-chip" data-w="1024" data-h="768">1024×768</button>
             </div>
-            <div class="two-col compact-mt">
-              <div class="inline-field">
-                <span>Rộng</span>
-                <input id="widthInput" type="number" min="256" max="2048" step="64" value="768" />
-              </div>
-              <div class="inline-field">
-                <span>Cao</span>
-                <input id="heightInput" type="number" min="256" max="2048" step="64" value="512" />
-              </div>
-            </div>
+          </div>
+
+          <div class="field-group options-stack">
             <label class="checkbox-row">
               <input id="cleanCaptureCheck" type="checkbox" checked />
-              <span>Ẩn nét đen, đường gióng &amp; chữ kích thước khi chụp (Khuyên bật)</span>
+              <span>Ẩn nét đen, đường gióng và chữ kích thước khi chụp</span>
             </label>
             <label class="checkbox-row">
               <input id="hiresFixCheck" type="checkbox" checked />
-              <span>Bật Hires Fix 1.5× (Khử mờ, tăng chi tiết sắc nét — an toàn 4GB VRAM)</span>
-            </label>
-            <label class="checkbox-row">
-              <input id="matchRatioCheck" type="checkbox" checked />
-              <span>Tự khớp tỷ lệ Viewport SketchUp</span>
+              <span>Tăng độ nét lên 1,5 lần (xuất HD 1152×768, an toàn 4GB VRAM)</span>
             </label>
             <label class="checkbox-row">
               <input id="autoCaptureCheck" type="checkbox" checked />
-              <span>Tự chụp Viewport mới mỗi lần bấm Render</span>
+              <span>Tự chụp lại khung nhìn SketchUp mỗi lần kết xuất</span>
             </label>
           </div>
 
-          <div class="field-group sliders-box">
-            <div class="slider-item">
-              <div class="label-row">
-                <label for="denoiseSlider">Mức sáng tạo (Denoise)</label>
-                <span id="denoiseVal" class="val-pill">0.44</span>
+          <!-- Tùy chỉnh nâng cao (gập gọn bằng thẻ details gốc) -->
+          <details class="advanced-box">
+            <summary>Tùy chỉnh nâng cao</summary>
+            <div class="advanced-body">
+              <div class="field-group">
+                <label for="profileSelect">Chế độ xử lý</label>
+                <select id="profileSelect"></select>
+                <p id="profileDesc" class="hint-text"></p>
               </div>
-              <input id="denoiseSlider" type="range" min="0.15" max="0.95" step="0.01" value="0.44" />
-              <div class="range-hints"><span>0.35–0.45 Giữ chữ/tượng</span><span>0.65+ Sáng tạo mạnh</span></div>
-            </div>
 
-            <div id="tileStrengthBox" class="slider-item">
-              <div class="label-row">
-                <label for="tileStrengthSlider">Giữ màu sắc, chữ &amp; vật liệu (ControlNet Tile)</label>
-                <span id="tileStrengthVal" class="val-pill">0.82</span>
+              <div class="field-group">
+                <label for="negPromptInput">Những chi tiết cần tránh</label>
+                <textarea id="negPromptInput" rows="2" placeholder="Những yếu tố không muốn xuất hiện trong ảnh..."></textarea>
               </div>
-              <input id="tileStrengthSlider" type="range" min="0.00" max="1.20" step="0.02" value="0.82" />
-            </div>
 
-            <div id="controlnetStrengthBox" class="slider-item">
-              <div class="label-row">
-                <label for="cnStrengthSlider">Độ bám đường nét (ControlNet Canny)</label>
-                <span id="cnStrengthVal" class="val-pill">0.42</span>
+              <div class="two-col field-group">
+                <div>
+                  <label for="widthInput">Chiều rộng (px)</label>
+                  <input id="widthInput" type="number" min="256" max="2048" step="64" value="768" />
+                </div>
+                <div>
+                  <label for="heightInput">Chiều cao (px)</label>
+                  <input id="heightInput" type="number" min="256" max="2048" step="64" value="512" />
+                </div>
               </div>
-              <input id="cnStrengthSlider" type="range" min="0.00" max="1.20" step="0.02" value="0.42" />
-            </div>
 
-            <div class="two-col">
+              <label class="checkbox-row field-group">
+                <input id="matchRatioCheck" type="checkbox" checked />
+                <span>Tự khớp theo tỷ lệ khung nhìn SketchUp</span>
+              </label>
+
               <div class="slider-item">
                 <div class="label-row">
-                  <label for="stepsSlider">Steps</label>
-                  <span id="stepsVal" class="val-pill">22</span>
+                  <label for="denoiseSlider">Mức biến đổi ảnh (Denoise)</label>
+                  <span id="denoiseVal" class="num-pill">0.44</span>
                 </div>
-                <input id="stepsSlider" type="range" min="8" max="50" step="1" value="22" />
+                <input id="denoiseSlider" type="range" min="0.15" max="0.95" step="0.01" value="0.44" />
+                <div class="range-hints"><span>0,30–0,45 Giữ sát gốc</span><span>0,65+ Đổi phong cách mạnh</span></div>
               </div>
-              <div class="slider-item">
-                <div class="label-row">
-                  <label for="cfgSlider">CFG</label>
-                  <span id="cfgVal" class="val-pill">7.0</span>
-                </div>
-                <input id="cfgSlider" type="range" min="1.0" max="15.0" step="0.5" value="7.0" />
-              </div>
-            </div>
 
-            <div class="seed-row">
-              <label for="seedInput">Seed (-1 = Ngẫu nhiên)</label>
-              <div class="seed-controls">
-                <input id="seedInput" type="number" value="-1" />
-                <button id="btnRandomSeed" type="button" class="btn btn-mini" title="Dat ngau nhien (-1)">Ngẫu nhiên</button>
-                <button id="btnLockSeed" type="button" class="btn btn-mini" title="Giu lai seed cua anh vua render">Khóa seed</button>
+              <div id="tileStrengthBox" class="slider-item">
+                <div class="label-row">
+                  <label for="tileStrengthSlider">Giữ màu sắc &amp; vật liệu (Tile)</label>
+                  <span id="tileStrengthVal" class="num-pill">0.82</span>
+                </div>
+                <input id="tileStrengthSlider" type="range" min="0.00" max="1.20" step="0.02" value="0.82" />
+              </div>
+
+              <div id="controlnetStrengthBox" class="slider-item">
+                <div class="label-row">
+                  <label for="cnStrengthSlider">Bám đường thẳng kiến trúc (Canny)</label>
+                  <span id="cnStrengthVal" class="num-pill">0.42</span>
+                </div>
+                <input id="cnStrengthSlider" type="range" min="0.00" max="1.20" step="0.02" value="0.42" />
+              </div>
+
+              <div class="two-col">
+                <div class="slider-item">
+                  <div class="label-row">
+                    <label for="stepsSlider">Số bước xử lý</label>
+                    <span id="stepsVal" class="num-pill">24</span>
+                  </div>
+                  <input id="stepsSlider" type="range" min="8" max="50" step="1" value="24" />
+                </div>
+                <div class="slider-item">
+                  <div class="label-row">
+                    <label for="cfgSlider">Độ bám mô tả (CFG)</label>
+                    <span id="cfgVal" class="num-pill">6.2</span>
+                  </div>
+                  <input id="cfgSlider" type="range" min="1.0" max="15.0" step="0.5" value="6.2" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="seedInput">Mã hạt giống (-1 là ngẫu nhiên)</label>
+                <div class="seed-controls">
+                  <input id="seedInput" type="number" value="-1" />
+                  <button id="btnRandomSeed" type="button" class="btn btn-secondary btn-compact">Ngẫu nhiên</button>
+                  <button id="btnLockSeed" type="button" class="btn btn-secondary btn-compact">Giữ mã cũ</button>
+                </div>
               </div>
             </div>
-          </div>
+          </details>
 
           <div class="render-cta-bar">
-            <button id="btnRender" class="btn btn-primary btn-render">RENDER AI</button>
-            <button id="btnCancel" class="btn btn-danger hidden">HỦY</button>
+            <button id="btnRender" type="button" class="btn btn-accent btn-render">Bắt đầu kết xuất</button>
+            <button id="btnCancel" type="button" class="btn btn-danger hidden">Dừng lại</button>
           </div>
         </section>
 
-        <!-- TAB 2: COMFYUI & MODEL -->
-        <section id="tab-server" class="tab-panel">
+        <!-- MỤC 2: MÁY CHỦ & MÔ HÌNH -->
+        <section id="tab-server" class="tab-panel" role="tabpanel">
           <div class="field-group">
-            <label for="serverUrlInput">Địa chỉ ComfyUI Server</label>
+            <label for="serverUrlInput">Địa chỉ máy chủ ComfyUI</label>
             <div class="url-row">
-              <input id="serverUrlInput" type="text" value="http://127.0.0.1:8188" placeholder="http://127.0.0.1:8188" />
-              <button id="btnTestConn" class="btn btn-primary">Kết nối</button>
+              <input id="serverUrlInput" type="text" value="http://127.0.0.1:8188" />
+              <button id="btnTestConn" type="button" class="btn btn-accent">Kết nối</button>
             </div>
             <div class="compact-mt">
               <button id="btnLaunchComfy" type="button" class="btn btn-secondary full-width">
-                Khởi động ComfyUI Local (Tự động --lowvram --fp32-vae)
+                Khởi động ComfyUI trên máy (tối ưu GTX 1650 Ti)
               </button>
             </div>
-            <p class="hint-text">Chạy local: <code>http://127.0.0.1:8188</code> (hoặc <code>:8000</code>) · Hoặc dán URL ComfyUI từ LAN / Colab / RunPod.</p>
+            <p class="hint-text">Chạy trên máy: <code>http://127.0.0.1:8188</code> hoặc nhập địa chỉ máy chủ từ xa.</p>
           </div>
 
-          <div id="gpuCard" class="info-card">
-            <div class="info-card-title">Trạng thái phần cứng ComfyUI</div>
-            <div id="gpuDetails" class="info-card-body">Bấm "Kết nối" để kiểm tra GPU, VRAM và tự động tải danh sách Checkpoint/ControlNet.</div>
+          <div id="gpuCard" class="info-box">
+            <div class="info-box-title">Thông tin phần cứng</div>
+            <div id="gpuDetails" class="info-box-body">Bấm “Kết nối” để kiểm tra card đồ họa, VRAM và tự động tải danh sách mô hình hiện có.</div>
           </div>
 
           <div class="field-group">
-            <label for="checkpointSelect">Checkpoint Model (SD 1.5 / SDXL)</label>
+            <label for="checkpointSelect">Mô hình chính (Checkpoint)</label>
             <select id="checkpointSelect">
-              <option value="">-- Chưa tải model (bấm Kết nối) --</option>
+              <option value="">-- Chưa có danh sách (hãy bấm Kết nối) --</option>
             </select>
-            <input id="checkpointManual" type="text" class="compact-mt" placeholder="Hoặc gõ tên file .safetensors thủ công..." />
+            <label for="checkpointManual" class="sub-label">Hoặc nhập tên tệp thủ công</label>
+            <input id="checkpointManual" type="text" placeholder="Ví dụ: Realistic_Vision_V6.0_NV_B1_fp16.safetensors" />
           </div>
 
           <div class="field-group">
-            <label for="vaeSelect">VAE Model (Khuyên dùng vae-ft-mse-840000 cho màu &amp; nét đẹp)</label>
+            <label for="vaeSelect">Bộ giải mã màu &amp; độ nét (VAE)</label>
             <select id="vaeSelect">
-              <option value="">-- Dùng VAE mặc định của Checkpoint --</option>
+              <option value="">-- Dùng bộ giải mã sẵn trong mô hình chính --</option>
             </select>
-            <input id="vaeManual" type="text" class="compact-mt" placeholder="VD: vae-ft-mse-840000-ema-pruned.safetensors" />
+            <label for="vaeManual" class="sub-label">Hoặc nhập tên tệp VAE thủ công</label>
+            <input id="vaeManual" type="text" placeholder="Ví dụ: vae-ft-mse-840000-ema-pruned.safetensors" />
           </div>
 
           <div class="field-group">
-            <label for="tileCnSelect">ControlNet Tile (Giữ màu gỗ, chữ, tượng &amp; vật liệu gốc)</label>
+            <label for="tileCnSelect">Mô hình giữ màu &amp; chi tiết (ControlNet Tile)</label>
             <select id="tileCnSelect">
-              <option value="">-- Không dùng ControlNet Tile --</option>
+              <option value="">-- Không sử dụng --</option>
             </select>
-            <input id="tileCnManual" type="text" class="compact-mt" placeholder="VD: control_v11f1e_sd15_tile_fp16.safetensors" />
+            <label for="tileCnManual" class="sub-label">Hoặc nhập tên tệp Tile thủ công</label>
+            <input id="tileCnManual" type="text" placeholder="Ví dụ: control_v11f1e_sd15_tile_fp16.safetensors" />
           </div>
 
           <div class="field-group">
-            <label for="controlnetSelect">ControlNet Canny / Edges (Giữ đường nét kiến trúc)</label>
+            <label for="controlnetSelect">Mô hình bám đường nét (ControlNet Canny)</label>
             <select id="controlnetSelect">
-              <option value="">-- Không dùng / Chưa có model --</option>
+              <option value="">-- Không sử dụng --</option>
             </select>
-            <input id="controlnetManual" type="text" class="compact-mt" placeholder="VD: control_v11p_sd15_canny_fp16.safetensors" />
+            <label for="controlnetManual" class="sub-label">Hoặc nhập tên tệp Canny thủ công</label>
+            <input id="controlnetManual" type="text" placeholder="Ví dụ: control_v11p_sd15_canny_fp16.safetensors" />
           </div>
 
-          <div class="two-col">
-            <div class="field-group">
-              <label for="cnTypeSelect">Bộ lọc ControlNet</label>
-              <select id="cnTypeSelect">
-                <option value="canny">Canny (Tích hợp sẵn ComfyUI)</option>
-                <option value="depth">Depth Anything (Cần Aux)</option>
-                <option value="mlsd">M-LSD Đường thẳng (Cần Aux)</option>
-                <option value="raw">Ảnh gốc trực tiếp (Raw)</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="cnEndInput">ControlNet End (0.1–1.0)</label>
-              <input id="cnEndInput" type="number" min="0.1" max="1.0" step="0.05" value="0.85" />
-            </div>
-          </div>
+          <details class="advanced-box">
+            <summary>Thông số bộ lấy mẫu &amp; quy trình tùy chỉnh</summary>
+            <div class="advanced-body">
+              <div class="two-col field-group">
+                <div>
+                  <label for="cnTypeSelect">Bộ lọc đường nét</label>
+                  <select id="cnTypeSelect">
+                    <option value="canny">Canny (Tích hợp sẵn)</option>
+                    <option value="depth">Bản đồ chiều sâu (Depth)</option>
+                    <option value="mlsd">Đường thẳng (M-LSD)</option>
+                    <option value="raw">Ảnh gốc trực tiếp</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="cnEndInput">Ngưỡng dừng ControlNet</label>
+                  <input id="cnEndInput" type="number" min="0.1" max="1.0" step="0.05" value="0.88" />
+                </div>
+              </div>
 
-          <div class="two-col">
-            <div class="field-group">
-              <label for="samplerSelect">Sampler</label>
-              <select id="samplerSelect">
-                <option value="dpmpp_2m">dpmpp_2m</option>
-                <option value="dpmpp_2m_sde">dpmpp_2m_sde</option>
-                <option value="euler_ancestral">euler_ancestral</option>
-                <option value="euler">euler</option>
-                <option value="uni_pc">uni_pc</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="schedulerSelect">Scheduler</label>
-              <select id="schedulerSelect">
-                <option value="karras">karras</option>
-                <option value="normal">normal</option>
-                <option value="exponential">exponential</option>
-                <option value="sgm_uniform">sgm_uniform</option>
-                <option value="simple">simple</option>
-              </select>
-            </div>
-          </div>
+              <div class="two-col field-group">
+                <div>
+                  <label for="samplerSelect">Thuật toán lấy mẫu</label>
+                  <select id="samplerSelect">
+                    <option value="dpmpp_2m_sde">dpmpp_2m_sde</option>
+                    <option value="dpmpp_2m">dpmpp_2m</option>
+                    <option value="euler_ancestral">euler_ancestral</option>
+                    <option value="euler">euler</option>
+                    <option value="uni_pc">uni_pc</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="schedulerSelect">Lịch giảm nhiễu</label>
+                  <select id="schedulerSelect">
+                    <option value="karras">karras</option>
+                    <option value="normal">normal</option>
+                    <option value="exponential">exponential</option>
+                    <option value="sgm_uniform">sgm_uniform</option>
+                    <option value="simple">simple</option>
+                  </select>
+                </div>
+              </div>
 
-          <div id="customWorkflowBox" class="field-group">
-            <label for="customWorkflowInput">Custom ComfyUI Workflow JSON (API Format)</label>
-            <textarea id="customWorkflowInput" rows="5" placeholder='Dán nội dung file workflow đã xuất bằng "Save (API Format)" từ ComfyUI...'></textarea>
-            <div class="three-col compact-mt">
-              <input id="customImgNodeInput" type="text" placeholder="LoadImage ID (tự tìm)" />
-              <input id="customPosNodeInput" type="text" placeholder="Prompt+ ID (tự tìm)" />
-              <input id="customNegNodeInput" type="text" placeholder="Prompt- ID (tự tìm)" />
+              <div id="customWorkflowBox" class="field-group">
+                <label for="customWorkflowInput">Quy trình JSON tùy chỉnh (API Format từ ComfyUI)</label>
+                <textarea id="customWorkflowInput" rows="4" placeholder="Dán nội dung tệp xuất từ Save (API Format) trong ComfyUI..."></textarea>
+                <div class="three-col compact-mt">
+                  <div>
+                    <label for="customImgNodeInput" class="sub-label">Mã ô ảnh</label>
+                    <input id="customImgNodeInput" type="text" placeholder="Tự tìm" />
+                  </div>
+                  <div>
+                    <label for="customPosNodeInput" class="sub-label">Mã mô tả +</label>
+                    <input id="customPosNodeInput" type="text" placeholder="Tự tìm" />
+                  </div>
+                  <div>
+                    <label for="customNegNodeInput" class="sub-label">Mã loại trừ -</label>
+                    <input id="customNegNodeInput" type="text" placeholder="Tự tìm" />
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          </details>
 
-          <div class="field-group">
-            <button id="btnSaveSettings" class="btn btn-secondary full-width">Lưu cấu hình</button>
+          <div class="field-group compact-mt">
+            <button id="btnSaveSettings" type="button" class="btn btn-secondary full-width">Lưu cấu hình hiện tại</button>
           </div>
         </section>
 
-        <!-- TAB 3: HISTORY -->
-        <section id="tab-history" class="tab-panel">
+        <!-- MỤC 3: LỊCH SỬ -->
+        <section id="tab-history" class="tab-panel" role="tabpanel">
           <div class="history-header">
-            <span>Ảnh đã render gần đây</span>
-            <button id="btnClearHistory" class="btn btn-mini">Xóa danh sách</button>
+            <span>Các ảnh đã kết xuất</span>
+            <button id="btnClearHistory" type="button" class="btn btn-secondary btn-compact">Xóa danh sách</button>
           </div>
           <div id="historyList" class="history-list">
-            <div class="empty-note">Chưa có ảnh render nào.</div>
+            <p class="empty-note">Chưa có ảnh kết xuất nào trong danh sách.</p>
           </div>
         </section>
       </aside>
 
-      <!-- Right Preview Stage -->
-      <section class="stage-area">
+      <!-- Vùng xem ảnh chính -->
+      <section class="stage-area" aria-label="Khung xem trước kết quả">
         <div class="stage-toolbar">
-          <div class="view-modes">
-            <button class="mode-btn active" data-mode="compare">So sánh Trước / Sau</button>
-            <button class="mode-btn" data-mode="after">Chỉ ảnh AI Render</button>
-            <button class="mode-btn" data-mode="before">Chỉ Viewport SketchUp</button>
+          <div class="view-modes" role="group" aria-label="Chế độ xem ảnh">
+            <button type="button" class="mode-btn active" data-mode="compare">So sánh Trước / Sau</button>
+            <button type="button" class="mode-btn" data-mode="after">Ảnh kết xuất</button>
+            <button type="button" class="mode-btn" data-mode="before">Khung nhìn gốc</button>
           </div>
           <div id="metaInfo" class="meta-info">Sẵn sàng</div>
         </div>
 
         <div class="canvas-wrapper">
           <div id="emptyState" class="empty-state">
-            <div class="empty-icon">✦</div>
-            <h2>Bắt đầu Render AI cho SketchUp 2022</h2>
-            <p>1. Mở ComfyUI (khuyên dùng cờ <code>--lowvram</code> cho GTX 1650 Ti 4GB).</p>
-            <p>2. Vào tab <b>ComfyUI &amp; Model</b> → bấm <b>Kết nối</b> để chọn Checkpoint.</p>
-            <p>3. Quay lại tab <b>Render</b> → bấm <b>Chụp Viewport</b> hoặc bấm thẳng <b>RENDER AI</b>.</p>
+            <h2>Bắt đầu kết xuất phối cảnh từ SketchUp 2022</h2>
+            <ol class="guide-steps">
+              <li>Mở bản vẽ trong SketchUp và xoay tới góc phối cảnh cần kết xuất.</li>
+              <li>Kiểm tra đèn trạng thái ở góc trên đã báo <strong>Đã kết nối</strong> (nếu chưa, bấm <strong>Bật máy chủ AI</strong>).</li>
+              <li>Chọn <strong>Phong cách kiến trúc</strong> ở cột trái rồi bấm <strong>Bắt đầu kết xuất</strong>.</li>
+            </ol>
           </div>
 
           <div id="compareContainer" class="compare-container hidden" style="--pos: 50%;">
-            <img id="imgBefore" class="stage-img img-before" alt="SketchUp Viewport" />
-            <img id="imgAfter" class="stage-img img-after" alt="AI Render Result" />
-            <div id="compareDivider" class="compare-divider">
+            <img id="imgBefore" class="stage-img img-before" alt="Khung nhìn gốc từ SketchUp" />
+            <img id="imgAfter" class="stage-img img-after" alt="Ảnh kết xuất kiến trúc bằng AI" />
+            <div id="compareDivider" class="compare-divider" aria-hidden="true">
               <div class="divider-handle">◄ ►</div>
             </div>
-            <span id="tagBefore" class="img-tag tag-left">SketchUp Viewport</span>
-            <span id="tagAfter" class="img-tag tag-right">AI Render</span>
+            <span id="tagBefore" class="img-tag tag-left">Khung nhìn SketchUp</span>
+            <span id="tagAfter" class="img-tag tag-right">Ảnh kết xuất AI</span>
           </div>
 
-          <!-- Progress Overlay -->
-          <div id="progressBarWrap" class="progress-overlay hidden">
+          <!-- Thanh tiến trình khi đang kết xuất -->
+          <div id="progressBarWrap" class="progress-overlay hidden" role="status" aria-live="polite">
             <div class="progress-card">
               <div class="progress-title" id="progressMessage">Đang xử lý...</div>
               <div class="progress-track">
@@ -339,7 +374,7 @@
           </div>
         </div>
 
-        <div id="toastBanner" class="toast hidden"></div>
+        <div id="toastBanner" class="toast hidden" role="alert"></div>
       </section>
     </main>
   </div>

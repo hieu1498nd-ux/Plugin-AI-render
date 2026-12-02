@@ -8,28 +8,28 @@ module SUAiRender
     PROFILES = [
       {
         'id' => 'sd15_pro_hd_dual_cn',
-        'name' => 'SD 1.5 Pro HD - Dual ControlNet (Tile + Canny) + Hires 1.5x (Khuyen dung)',
-        'description' => 'Giu nguyen mau go, chu, tuong & chi tiet nho ControlNet Tile + Canny + VAE ft-mse + Hires 2-Pass Tiled (an toan 4GB VRAM).'
+        'name' => 'Chất lượng cao HD — Giữ màu & nét + Tăng nét 1,5× (Khuyên dùng)',
+        'description' => 'Giữ chuẩn màu gỗ, chữ, vật liệu và đường nét kiến trúc nhờ kết hợp Tile + Canny + VAE ft-mse + tăng nét 2 lượt (an toàn 4GB VRAM).'
       },
       {
         'id' => 'sd15_gtx1650ti_controlnet',
-        'name' => 'SD 1.5 + ControlNet Don - GTX 1650 Ti 4GB (Nhanh 1 luot)',
-        'description' => 'Render 1 luot nhanh voi ControlNet Canny/Tile, phu hop khi test goc nhin.'
+        'name' => 'Nhanh 1 lượt — Có bám nét kiến trúc (Thử góc nhìn)',
+        'description' => 'Kết xuất 1 lượt nhanh với ControlNet đơn, phù hợp khi xoay thử nhiều góc phối cảnh.'
       },
       {
         'id' => 'sd15_gtx1650ti_fast',
-        'name' => 'SD 1.5 Nhanh - Khong dung ControlNet',
-        'description' => 'Img2Img co ban chay voi moi ban ComfyUI, khong can tai them ControlNet.'
+        'name' => 'Cơ bản — Không dùng ControlNet',
+        'description' => 'Chuyển ảnh cơ bản, chạy được với mọi bản ComfyUI gốc mà không cần thêm mô hình phụ.'
       },
       {
         'id' => 'sdxl_remote_hq',
-        'name' => 'SDXL Chat luong cao - GPU 8GB+ / Remote Server',
-        'description' => 'Render do phan giai cao 1024px+ voi SDXL Checkpoint khi dung server ComfyUI tu xa.'
+        'name' => 'Độ phân giải lớn SDXL — Máy chủ GPU 8GB+ / Từ xa',
+        'description' => 'Dành cho máy tính có GPU 8GB VRAM trở lên hoặc máy chủ ComfyUI từ xa (1024px+).'
       },
       {
         'id' => 'custom_json',
-        'name' => 'Custom ComfyUI API Workflow JSON (FLUX / LoRA / Upscale)',
-        'description' => 'Dan truc tiep workflow xuat bang Save (API Format) tu ComfyUI; plugin tu dong gan anh SketchUp va prompt.'
+        'name' => 'Quy trình tùy chỉnh (JSON từ ComfyUI — FLUX / LoRA)',
+        'description' => 'Dán tệp quy trình xuất bằng Save (API Format) từ ComfyUI; tiện ích tự gắn ảnh khung nhìn và mô tả.'
       }
     ].freeze
 
@@ -388,7 +388,7 @@ module SUAiRender
       checkpoint = require_checkpoint!(settings)
       cn_model = settings['controlnet_model'].to_s.strip
       if cn_model.empty?
-        raise 'Chua chon model ControlNet. Hay tai model vao ComfyUI/models/controlnet hoac chuyen sang profile SD 1.5 Nhanh.'
+        raise 'Chưa chọn mô hình ControlNet. Hãy tải tệp vào thư mục controlnet của ComfyUI hoặc chuyển sang chế độ Cơ bản.'
       end
 
       width  = clamp_int(settings['width'], 256, 2048, 768)
@@ -477,11 +477,11 @@ module SUAiRender
 
     def build_custom_workflow(settings, image_name, seed)
       raw_json = settings['custom_workflow_json'].to_s.strip
-      raise 'Chua dan Custom ComfyUI API Workflow JSON.' if raw_json.empty?
+      raise 'Chưa dán nội dung quy trình JSON tùy chỉnh từ ComfyUI.' if raw_json.empty?
 
       graph = JSON.parse(raw_json)
       unless graph.is_a?(Hash) && !graph.empty?
-        raise 'Custom Workflow JSON phai la object dang API Format tu ComfyUI.'
+        raise 'Tệp quy trình JSON phải đúng định dạng API Format xuất từ ComfyUI.'
       end
 
       img_node_id = settings['custom_image_node_id'].to_s.strip
@@ -519,13 +519,13 @@ module SUAiRender
 
       graph
     rescue JSON::ParserError => e
-      raise "Custom Workflow JSON khong hop le: #{e.message}"
+      raise "Nội dung JSON tùy chỉnh không hợp lệ: #{e.message}"
     end
 
     def require_checkpoint!(settings)
       ckpt = settings['checkpoint'].to_s.strip
       if ckpt.empty?
-        raise 'Chua chon Checkpoint model. Hay bam "Kiem tra ket noi" de tai danh sach model tu ComfyUI.'
+        raise 'Chưa chọn mô hình chính (Checkpoint). Hãy mở mục Máy chủ & Mô hình và bấm Kết nối.'
       end
       ckpt
     end

@@ -53,10 +53,10 @@ module SUAiRender
 
     def capture(options = {})
       model = Sketchup.active_model
-      raise 'Khong tim thay model SketchUp dang mo.' unless model
+      raise 'Không tìm thấy bản vẽ SketchUp đang mở.' unless model
 
       view = model.active_view
-      raise 'Khong tim thay viewport SketchUp.' unless view
+      raise 'Không tìm thấy khung nhìn SketchUp.' unless view
 
       req_w = (options['width'] || options[:width] || 768).to_i
       req_h = (options['height'] || options[:height] || 512).to_i
@@ -83,7 +83,7 @@ module SUAiRender
       end
 
       unless ok && File.exist?(filepath) && File.size(filepath) > 0
-        raise 'Khong the xuat anh tu viewport SketchUp.'
+        raise 'Không thể xuất ảnh từ khung nhìn SketchUp.'
       end
 
       raw_bytes = File.binread(filepath)
