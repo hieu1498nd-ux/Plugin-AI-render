@@ -7,19 +7,24 @@ module SUAiRender
   module WorkflowBuilder
     PROFILES = [
       {
-        'id' => 'sd15_gtx1650ti_fast',
-        'name' => 'SD 1.5 Nhanh - GTX 1650 Ti 4GB (Khong can Custom Node)',
-        'description' => 'Img2Img chuan voi moi ban ComfyUI. Khong can tai them ControlNet, chay muot tren 4GB VRAM (512-768px).'
+        'id' => 'sd15_pro_hd_dual_cn',
+        'name' => 'SD 1.5 Pro HD - Dual ControlNet (Tile + Canny) + Hires 1.5x (Khuyen dung)',
+        'description' => 'Giu nguyen mau go, chu, tuong & chi tiet nho ControlNet Tile + Canny + VAE ft-mse + Hires 2-Pass Tiled (an toan 4GB VRAM).'
       },
       {
         'id' => 'sd15_gtx1650ti_controlnet',
-        'name' => 'SD 1.5 + ControlNet Canny - GTX 1650 Ti 4GB (Giu hinh khoi)',
-        'description' => 'Dung node Canny tich hop san cua ComfyUI + model ControlNet SD1.5 de giu chuan duong net kien truc SketchUp.'
+        'name' => 'SD 1.5 + ControlNet Don - GTX 1650 Ti 4GB (Nhanh 1 luot)',
+        'description' => 'Render 1 luot nhanh voi ControlNet Canny/Tile, phu hop khi test goc nhin.'
+      },
+      {
+        'id' => 'sd15_gtx1650ti_fast',
+        'name' => 'SD 1.5 Nhanh - Khong dung ControlNet',
+        'description' => 'Img2Img co ban chay voi moi ban ComfyUI, khong can tai them ControlNet.'
       },
       {
         'id' => 'sdxl_remote_hq',
         'name' => 'SDXL Chat luong cao - GPU 8GB+ / Remote Server',
-        'description' => 'Render do phan giai cao 1024px+ voi SDXL Checkpoint (ho tro ControlNet tuy chon) khi dung server ComfyUI tu xa.'
+        'description' => 'Render do phan giai cao 1024px+ voi SDXL Checkpoint khi dung server ComfyUI tu xa.'
       },
       {
         'id' => 'custom_json',
@@ -40,6 +45,8 @@ module SUAiRender
       seed = resolve_seed(settings['seed'])
 
       case profile
+      when 'sd15_pro_hd_dual_cn'
+        [build_pro_hd_dual_cn(settings, uploaded_image_name, seed), seed]
       when 'sd15_gtx1650ti_controlnet'
         [build_img2img_controlnet(settings, uploaded_image_name, seed), seed]
       when 'sdxl_remote_hq'
@@ -62,102 +69,29 @@ module SUAiRender
       rand(1..4_294_967_295)
     end
 
-    # Pure core-node Img2Img workflow (Zero custom nodes required).
-    def build_img2img_fast(settings, image_name, seed)
+    # Pro HD Workflow: External VAE + Dual ControlNet (Tile + Canny) + Optional 2-Pass Hires Fix 1.5x (Tiled VAE for 4GB VRAM safety!)
+    def build_pro_hd_dual_cn(settings, image_name, seed)
       checkpoint = require_checkpoint!(settings)
-      width  = clamp_int(settings['width'], 256, 2048, 768)
-      height = clamp_int(settings['height'], 256, 2048, 512)
+      width  = clamp_int(settings['width'], 256, 1536, 768)
+      height = clamp_int(settings['height'], 256, 1536, 512)
 
-      {
-        '1' => {
-          'class_type' => 'CheckpointLoaderSimple',
-          'inputs' => {
-            'ckpt_name' => checkpoint
-          }
-        },
-        '2' => {
-          'class_type' => 'LoadImage',
-          'inputs' => {
-            'image' => image_name,
-            'upload' => 'image'
-          }
-        },
-        '3' => {
-          'class_type' => 'ImageScale',
-          'inputs' => {
-            'image' => ['2', 0],
-            'upscale_method' => 'lanczos',
-            'width' => width,
-            'height' => height,
-            'crop' => 'disabled'
-          }
-        },
-        '4' => {
-          'class_type' => 'VAEEncode',
-          'inputs' => {
-            'pixels' => ['3', 0],
-            'vae' => ['1', 2]
-          }
-        },
-        '5' => {
-          'class_type' => 'CLIPTextEncode',
-          'inputs' => {
-            'text' => settings['prompt'].to_s,
-            'clip' => ['1', 1]
-          }
-        },
-        '6' => {
-          'class_type' => 'CLIPTextEncode',
-          'inputs' => {
-            'text' => settings['negative_prompt'].to_s,
-            'clip' => ['1', 1]
-          }
-        },
-        '7' => {
-          'class_type' => 'KSampler',
-          'inputs' => {
-            'seed' => seed,
-            'steps' => clamp_int(settings['steps'], 1, 80, 22),
-            'cfg' => clamp_float(settings['cfg'], 1.0, 20.0, 7.0),
-            'sampler_name' => non_empty(settings['sampler_name'], 'dpmpp_2m'),
-            'scheduler' => non_empty(settings['scheduler'], 'karras'),
-            'denoise' => clamp_float(settings['denoise'], 0.05, 1.0, 0.65),
-            'model' => ['1', 0],
-            'positive' => ['5', 0],
-            'negative' => ['6', 0],
-            'latent_image' => ['4', 0]
-          }
-        },
-        '8' => {
-          'class_type' => 'VAEDecode',
-          'inputs' => {
-            'samples' => ['7', 0],
-            'vae' => ['1', 2]
-          }
-        },
-        '9' => {
-          'class_type' => 'SaveImage',
-          'inputs' => {
-            'filename_prefix' => 'SUAiRender',
-            'images' => ['8', 0]
-          }
-        }
-      }
-    end
+      vae_name    = settings['vae_model'].to_s.strip
+      tile_model  = settings['tile_controlnet_model'].to_s.strip
+      canny_model = settings['controlnet_model'].to_s.strip
 
-    # Img2Img + ControlNet workflow using ComfyUI built-in Canny (or optional preprocessors).
-    def build_img2img_controlnet(settings, image_name, seed)
-      checkpoint = require_checkpoint!(settings)
-      cn_model = settings['controlnet_model'].to_s.strip
-      if cn_model.empty?
-        raise 'Chua chon model ControlNet. Hay tai control_v11p_sd15_canny.pth vao ComfyUI/models/controlnet hoac chuyen sang profile SD 1.5 Nhanh.'
-      end
+      tile_strength  = clamp_float(settings['tile_strength'], 0.0, 1.5, 0.82)
+      canny_strength = clamp_float(settings['controlnet_strength'], 0.0, 1.5, 0.42)
+      cn_end         = clamp_float(settings['controlnet_end'], 0.1, 1.0, 0.88)
 
-      width  = clamp_int(settings['width'], 256, 2048, 768)
-      height = clamp_int(settings['height'], 256, 2048, 512)
-      cn_type = settings['controlnet_type'].to_s.strip.downcase
-      cn_strength = clamp_float(settings['controlnet_strength'], 0.0, 2.0, 0.75)
-      cn_end = clamp_float(settings['controlnet_end'], 0.1, 1.0, 0.85)
+      steps   = clamp_int(settings['steps'], 10, 60, 24)
+      cfg     = clamp_float(settings['cfg'], 1.0, 15.0, 6.2)
+      denoise = clamp_float(settings['denoise'], 0.10, 0.95, 0.44)
+      sampler = non_empty(settings['sampler_name'], 'dpmpp_2m_sde')
+      sched   = non_empty(settings['scheduler'], 'karras')
+
+      hires_enabled = settings.key?('hires_fix') ? settings['hires_fix'] : true
+      hires_scale   = clamp_float(settings['hires_scale'], 1.1, 2.0, 1.5)
+      hires_denoise = clamp_float(settings['hires_denoise'], 0.15, 0.55, 0.30)
 
       graph = {
         '1' => {
@@ -178,9 +112,239 @@ module SUAiRender
             'crop' => 'disabled'
           }
         },
-        '4' => {
-          'class_type' => 'VAEEncode',
-          'inputs' => { 'pixels' => ['3', 0], 'vae' => ['1', 2] }
+        '5' => {
+          'class_type' => 'CLIPTextEncode',
+          'inputs' => { 'text' => settings['prompt'].to_s, 'clip' => ['1', 1] }
+        },
+        '6' => {
+          'class_type' => 'CLIPTextEncode',
+          'inputs' => { 'text' => settings['negative_prompt'].to_s, 'clip' => ['1', 1] }
+        }
+      }
+
+      # Use external quality VAE (vae-ft-mse-840000) if available; else checkpoint VAE.
+      vae_ref = ['1', 2]
+      if !vae_name.empty? && vae_name != 'pixel_space'
+        graph['20'] = {
+          'class_type' => 'VAELoader',
+          'inputs' => { 'vae_name' => vae_name }
+        }
+        vae_ref = ['20', 0]
+      end
+
+      graph['4'] = {
+        'class_type' => 'VAEEncodeTiled',
+        'inputs' => {
+          'pixels' => ['3', 0],
+          'vae' => vae_ref,
+          'tile_size' => 512,
+          'overlap' => 64,
+          'temporal_size' => 64,
+          'temporal_overlap' => 8
+        }
+      }
+
+      pos_ref = ['5', 0]
+      neg_ref = ['6', 0]
+
+      # ControlNet #1: TILE (preserves exact colors, wood tone, Vietnamese text, statues, lighting layout)
+      if !tile_model.empty? && tile_strength > 0.01
+        graph['10'] = {
+          'class_type' => 'ControlNetLoader',
+          'inputs' => { 'control_net_name' => tile_model }
+        }
+        graph['12'] = {
+          'class_type' => 'ControlNetApplyAdvanced',
+          'inputs' => {
+            'positive' => pos_ref,
+            'negative' => neg_ref,
+            'control_net' => ['10', 0],
+            'image' => ['3', 0],
+            'strength' => tile_strength,
+            'start_percent' => 0.0,
+            'end_percent' => cn_end
+          }
+        }
+        pos_ref = ['12', 0]
+        neg_ref = ['12', 1]
+      end
+
+      # ControlNet #2: CANNY (locks straight architectural edges cleanly without overpowering textures)
+      if !canny_model.empty? && canny_strength > 0.01
+        graph['13'] = {
+          'class_type' => 'ControlNetLoader',
+          'inputs' => { 'control_net_name' => canny_model }
+        }
+        graph['14'] = {
+          'class_type' => 'Canny',
+          'inputs' => {
+            'image' => ['3', 0],
+            'low_threshold' => 0.22,
+            'high_threshold' => 0.55
+          }
+        }
+        graph['15'] = {
+          'class_type' => 'ControlNetApplyAdvanced',
+          'inputs' => {
+            'positive' => pos_ref,
+            'negative' => neg_ref,
+            'control_net' => ['13', 0],
+            'image' => ['14', 0],
+            'strength' => canny_strength,
+            'start_percent' => 0.0,
+            'end_percent' => [cn_end, 0.80].min
+          }
+        }
+        pos_ref = ['15', 0]
+        neg_ref = ['15', 1]
+      end
+
+      # Pass 1 KSampler
+      graph['7'] = {
+        'class_type' => 'KSampler',
+        'inputs' => {
+          'seed' => seed,
+          'steps' => steps,
+          'cfg' => cfg,
+          'sampler_name' => sampler,
+          'scheduler' => sched,
+          'denoise' => denoise,
+          'model' => ['1', 0],
+          'positive' => pos_ref,
+          'negative' => neg_ref,
+          'latent_image' => ['4', 0]
+        }
+      }
+
+      graph['8'] = {
+        'class_type' => 'VAEDecodeTiled',
+        'inputs' => {
+          'samples' => ['7', 0],
+          'vae' => vae_ref,
+          'tile_size' => 512,
+          'overlap' => 64,
+          'temporal_size' => 64,
+          'temporal_overlap' => 8
+        }
+      }
+
+      final_img_ref = ['8', 0]
+
+      # Pass 2: Hires Fix 1.5x Detailer (uses tiled VAE so GTX 1650 Ti 4GB never OOMs)
+      if hires_enabled
+        graph['30'] = {
+          'class_type' => 'ImageScaleBy',
+          'inputs' => {
+            'image' => ['8', 0],
+            'upscale_method' => 'lanczos',
+            'scale_by' => hires_scale
+          }
+        }
+        graph['31'] = {
+          'class_type' => 'VAEEncodeTiled',
+          'inputs' => {
+            'pixels' => ['30', 0],
+            'vae' => vae_ref,
+            'tile_size' => 512,
+            'overlap' => 64,
+            'temporal_size' => 64,
+            'temporal_overlap' => 8
+          }
+        }
+
+        hr_pos = ['5', 0]
+        hr_neg = ['6', 0]
+        # Re-apply Tile ControlNet at HD scale on original crisp viewport upscaled to 1.5x to sharpen fine details/lettering!
+        if !tile_model.empty? && tile_strength > 0.01
+          graph['32'] = {
+            'class_type' => 'ImageScaleBy',
+            'inputs' => {
+              'image' => ['3', 0],
+              'upscale_method' => 'lanczos',
+              'scale_by' => hires_scale
+            }
+          }
+          graph['33'] = {
+            'class_type' => 'ControlNetApplyAdvanced',
+            'inputs' => {
+              'positive' => hr_pos,
+              'negative' => hr_neg,
+              'control_net' => ['10', 0],
+              'image' => ['32', 0],
+              'strength' => [tile_strength * 0.9, 0.95].min.round(2),
+              'start_percent' => 0.0,
+              'end_percent' => 0.85
+            }
+          }
+          hr_pos = ['33', 0]
+          hr_neg = ['33', 1]
+        end
+
+        graph['35'] = {
+          'class_type' => 'KSampler',
+          'inputs' => {
+            'seed' => seed + 1,
+            'steps' => 14,
+            'cfg' => [cfg, 6.0].min,
+            'sampler_name' => sampler,
+            'scheduler' => sched,
+            'denoise' => hires_denoise,
+            'model' => ['1', 0],
+            'positive' => hr_pos,
+            'negative' => hr_neg,
+            'latent_image' => ['31', 0]
+          }
+        }
+        graph['36'] = {
+          'class_type' => 'VAEDecodeTiled',
+          'inputs' => {
+            'samples' => ['35', 0],
+            'vae' => vae_ref,
+            'tile_size' => 512,
+            'overlap' => 64,
+            'temporal_size' => 64,
+            'temporal_overlap' => 8
+          }
+        }
+        final_img_ref = ['36', 0]
+      end
+
+      graph['9'] = {
+        'class_type' => 'SaveImage',
+        'inputs' => {
+          'filename_prefix' => 'SUAiRender_HD',
+          'images' => final_img_ref
+        }
+      }
+
+      graph
+    end
+
+    # Pure core-node Img2Img workflow (Zero custom nodes required).
+    def build_img2img_fast(settings, image_name, seed)
+      checkpoint = require_checkpoint!(settings)
+      width  = clamp_int(settings['width'], 256, 2048, 768)
+      height = clamp_int(settings['height'], 256, 2048, 512)
+      vae_name = settings['vae_model'].to_s.strip
+
+      graph = {
+        '1' => {
+          'class_type' => 'CheckpointLoaderSimple',
+          'inputs' => { 'ckpt_name' => checkpoint }
+        },
+        '2' => {
+          'class_type' => 'LoadImage',
+          'inputs' => { 'image' => image_name, 'upload' => 'image' }
+        },
+        '3' => {
+          'class_type' => 'ImageScale',
+          'inputs' => {
+            'image' => ['2', 0],
+            'upscale_method' => 'lanczos',
+            'width' => width,
+            'height' => height,
+            'crop' => 'disabled'
+          }
         },
         '5' => {
           'class_type' => 'CLIPTextEncode',
@@ -189,46 +353,90 @@ module SUAiRender
         '6' => {
           'class_type' => 'CLIPTextEncode',
           'inputs' => { 'text' => settings['negative_prompt'].to_s, 'clip' => ['1', 1] }
-        },
-        '10' => {
-          'class_type' => 'ControlNetLoader',
-          'inputs' => { 'control_net_name' => cn_model }
         }
       }
 
+      vae_ref = ['1', 2]
+      if !vae_name.empty? && vae_name != 'pixel_space'
+        graph['20'] = { 'class_type' => 'VAELoader', 'inputs' => { 'vae_name' => vae_name } }
+        vae_ref = ['20', 0]
+      end
+
+      graph['4'] = { 'class_type' => 'VAEEncode', 'inputs' => { 'pixels' => ['3', 0], 'vae' => vae_ref } }
+      graph['7'] = {
+        'class_type' => 'KSampler',
+        'inputs' => {
+          'seed' => seed,
+          'steps' => clamp_int(settings['steps'], 1, 80, 22),
+          'cfg' => clamp_float(settings['cfg'], 1.0, 20.0, 6.5),
+          'sampler_name' => non_empty(settings['sampler_name'], 'dpmpp_2m_sde'),
+          'scheduler' => non_empty(settings['scheduler'], 'karras'),
+          'denoise' => clamp_float(settings['denoise'], 0.05, 1.0, 0.50),
+          'model' => ['1', 0],
+          'positive' => ['5', 0],
+          'negative' => ['6', 0],
+          'latent_image' => ['4', 0]
+        }
+      }
+      graph['8'] = { 'class_type' => 'VAEDecode', 'inputs' => { 'samples' => ['7', 0], 'vae' => vae_ref } }
+      graph['9'] = { 'class_type' => 'SaveImage', 'inputs' => { 'filename_prefix' => 'SUAiRender', 'images' => ['8', 0] } }
+      graph
+    end
+
+    # Single ControlNet workflow (fast 1-pass).
+    def build_img2img_controlnet(settings, image_name, seed)
+      checkpoint = require_checkpoint!(settings)
+      cn_model = settings['controlnet_model'].to_s.strip
+      if cn_model.empty?
+        raise 'Chua chon model ControlNet. Hay tai model vao ComfyUI/models/controlnet hoac chuyen sang profile SD 1.5 Nhanh.'
+      end
+
+      width  = clamp_int(settings['width'], 256, 2048, 768)
+      height = clamp_int(settings['height'], 256, 2048, 512)
+      cn_type = settings['controlnet_type'].to_s.strip.downcase
+      cn_strength = clamp_float(settings['controlnet_strength'], 0.0, 2.0, 0.75)
+      cn_end = clamp_float(settings['controlnet_end'], 0.1, 1.0, 0.85)
+      vae_name = settings['vae_model'].to_s.strip
+
+      graph = {
+        '1' => { 'class_type' => 'CheckpointLoaderSimple', 'inputs' => { 'ckpt_name' => checkpoint } },
+        '2' => { 'class_type' => 'LoadImage', 'inputs' => { 'image' => image_name, 'upload' => 'image' } },
+        '3' => {
+          'class_type' => 'ImageScale',
+          'inputs' => { 'image' => ['2', 0], 'upscale_method' => 'lanczos', 'width' => width, 'height' => height, 'crop' => 'disabled' }
+        },
+        '5' => { 'class_type' => 'CLIPTextEncode', 'inputs' => { 'text' => settings['prompt'].to_s, 'clip' => ['1', 1] } },
+        '6' => { 'class_type' => 'CLIPTextEncode', 'inputs' => { 'text' => settings['negative_prompt'].to_s, 'clip' => ['1', 1] } },
+        '10' => { 'class_type' => 'ControlNetLoader', 'inputs' => { 'control_net_name' => cn_model } }
+      }
+
+      vae_ref = ['1', 2]
+      if !vae_name.empty? && vae_name != 'pixel_space'
+        graph['20'] = { 'class_type' => 'VAELoader', 'inputs' => { 'vae_name' => vae_name } }
+        vae_ref = ['20', 0]
+      end
+
+      graph['4'] = { 'class_type' => 'VAEEncode', 'inputs' => { 'pixels' => ['3', 0], 'vae' => vae_ref } }
+
       control_image_ref = case cn_type
-                          when 'raw'
+                          when 'raw', 'tile'
                             ['3', 0]
                           when 'depth'
                             graph['11'] = {
                               'class_type' => 'DepthAnythingPreprocessor',
-                              'inputs' => {
-                                'image' => ['3', 0],
-                                'ckpt_name' => 'depth_anything_vitb14.pth',
-                                'resolution' => [width, height].max
-                              }
+                              'inputs' => { 'image' => ['3', 0], 'ckpt_name' => 'depth_anything_vitb14.pth', 'resolution' => [width, height].max }
                             }
                             ['11', 0]
                           when 'mlsd'
                             graph['11'] = {
                               'class_type' => 'M-LSDPreprocessor',
-                              'inputs' => {
-                                'image' => ['3', 0],
-                                'score_threshold' => 0.1,
-                                'dist_threshold' => 0.1,
-                                'resolution' => [width, height].max
-                              }
+                              'inputs' => { 'image' => ['3', 0], 'score_threshold' => 0.1, 'dist_threshold' => 0.1, 'resolution' => [width, height].max }
                             }
                             ['11', 0]
                           else
-                            # Default: ComfyUI core built-in Canny node (zero custom nodes required!)
                             graph['11'] = {
                               'class_type' => 'Canny',
-                              'inputs' => {
-                                'image' => ['3', 0],
-                                'low_threshold' => 0.18,
-                                'high_threshold' => 0.48
-                              }
+                              'inputs' => { 'image' => ['3', 0], 'low_threshold' => 0.22, 'high_threshold' => 0.55 }
                             }
                             ['11', 0]
                           end
@@ -251,10 +459,10 @@ module SUAiRender
         'inputs' => {
           'seed' => seed,
           'steps' => clamp_int(settings['steps'], 1, 80, 22),
-          'cfg' => clamp_float(settings['cfg'], 1.0, 20.0, 7.0),
-          'sampler_name' => non_empty(settings['sampler_name'], 'dpmpp_2m'),
+          'cfg' => clamp_float(settings['cfg'], 1.0, 20.0, 6.5),
+          'sampler_name' => non_empty(settings['sampler_name'], 'dpmpp_2m_sde'),
           'scheduler' => non_empty(settings['scheduler'], 'karras'),
-          'denoise' => clamp_float(settings['denoise'], 0.05, 1.0, 0.72),
+          'denoise' => clamp_float(settings['denoise'], 0.05, 1.0, 0.55),
           'model' => ['1', 0],
           'positive' => ['12', 0],
           'negative' => ['12', 1],
@@ -262,20 +470,11 @@ module SUAiRender
         }
       }
 
-      graph['8'] = {
-        'class_type' => 'VAEDecode',
-        'inputs' => { 'samples' => ['7', 0], 'vae' => ['1', 2] }
-      }
-
-      graph['9'] = {
-        'class_type' => 'SaveImage',
-        'inputs' => { 'filename_prefix' => 'SUAiRender', 'images' => ['8', 0] }
-      }
-
+      graph['8'] = { 'class_type' => 'VAEDecode', 'inputs' => { 'samples' => ['7', 0], 'vae' => vae_ref } }
+      graph['9'] = { 'class_type' => 'SaveImage', 'inputs' => { 'filename_prefix' => 'SUAiRender', 'images' => ['8', 0] } }
       graph
     end
 
-    # Injects uploaded viewport image, prompts, and seed into a user-supplied ComfyUI API JSON.
     def build_custom_workflow(settings, image_name, seed)
       raw_json = settings['custom_workflow_json'].to_s.strip
       raise 'Chua dan Custom ComfyUI API Workflow JSON.' if raw_json.empty?
@@ -285,7 +484,6 @@ module SUAiRender
         raise 'Custom Workflow JSON phai la object dang API Format tu ComfyUI.'
       end
 
-      # 1. Inject LoadImage node
       img_node_id = settings['custom_image_node_id'].to_s.strip
       if img_node_id.empty?
         found_img = graph.find { |_id, node| node.is_a?(Hash) && node['class_type'] == 'LoadImage' }
@@ -295,7 +493,6 @@ module SUAiRender
         graph[img_node_id]['inputs']['image'] = image_name
       end
 
-      # 2. Inject Positive & Negative Prompt nodes (if specified or auto-detected via KSampler)
       pos_node_id = settings['custom_prompt_node_id'].to_s.strip
       neg_node_id = settings['custom_neg_node_id'].to_s.strip
 

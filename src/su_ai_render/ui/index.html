@@ -72,16 +72,25 @@
           </div>
 
           <div class="field-group">
+            <label>Mức độ giữ chi tiết gốc (Fidelity)</label>
+            <div class="res-chips">
+              <button type="button" class="chip fidelity-chip active" data-fidelity="strict">Giữ sát gốc (Chữ/Gỗ/Tượng)</button>
+              <button type="button" class="chip fidelity-chip" data-fidelity="balanced">Cân bằng (Tả thực)</button>
+              <button type="button" class="chip fidelity-chip" data-fidelity="creative">Sáng tạo (Từ khối thô)</button>
+            </div>
+          </div>
+
+          <div class="field-group">
             <div class="label-row">
-              <label>Độ phân giải (Tối ưu GTX 1650 Ti: 512–768px)</label>
+              <label>Độ phân giải gốc (Hires 1.5x nâng lên HD 1152×768)</label>
               <span id="dimBadge" class="mini-badge">768 × 512</span>
             </div>
             <div class="res-chips">
-              <button type="button" class="chip" data-w="512" data-h="512">512² (Nhanh)</button>
-              <button type="button" class="chip" data-w="640" data-h="448">640×448</button>
-              <button type="button" class="chip active" data-w="768" data-h="512">768×512 (4GB)</button>
-              <button type="button" class="chip" data-w="768" data-h="768">768²</button>
-              <button type="button" class="chip" data-w="1024" data-h="768">1024×768 (8GB+)</button>
+              <button type="button" class="chip res-chip" data-w="512" data-h="512">512² (Nhanh)</button>
+              <button type="button" class="chip res-chip" data-w="640" data-h="448">640×448</button>
+              <button type="button" class="chip res-chip active" data-w="768" data-h="512">768×512 (HD)</button>
+              <button type="button" class="chip res-chip" data-w="768" data-h="768">768²</button>
+              <button type="button" class="chip res-chip" data-w="1024" data-h="768">1024×768</button>
             </div>
             <div class="two-col compact-mt">
               <div class="inline-field">
@@ -93,6 +102,14 @@
                 <input id="heightInput" type="number" min="256" max="2048" step="64" value="512" />
               </div>
             </div>
+            <label class="checkbox-row">
+              <input id="cleanCaptureCheck" type="checkbox" checked />
+              <span>Ẩn nét đen, đường gióng &amp; chữ kích thước khi chụp (Khuyên bật)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="hiresFixCheck" type="checkbox" checked />
+              <span>Bật Hires Fix 1.5× (Khử mờ, tăng chi tiết sắc nét — an toàn 4GB VRAM)</span>
+            </label>
             <label class="checkbox-row">
               <input id="matchRatioCheck" type="checkbox" checked />
               <span>Tự khớp tỷ lệ Viewport SketchUp</span>
@@ -107,18 +124,26 @@
             <div class="slider-item">
               <div class="label-row">
                 <label for="denoiseSlider">Mức sáng tạo (Denoise)</label>
-                <span id="denoiseVal" class="val-pill">0.65</span>
+                <span id="denoiseVal" class="val-pill">0.44</span>
               </div>
-              <input id="denoiseSlider" type="range" min="0.10" max="1.00" step="0.01" value="0.65" />
-              <div class="range-hints"><span>Giữ sát gốc</span><span>Sáng tạo mạnh</span></div>
+              <input id="denoiseSlider" type="range" min="0.15" max="0.95" step="0.01" value="0.44" />
+              <div class="range-hints"><span>0.35–0.45 Giữ chữ/tượng</span><span>0.65+ Sáng tạo mạnh</span></div>
+            </div>
+
+            <div id="tileStrengthBox" class="slider-item">
+              <div class="label-row">
+                <label for="tileStrengthSlider">Giữ màu sắc, chữ &amp; vật liệu (ControlNet Tile)</label>
+                <span id="tileStrengthVal" class="val-pill">0.82</span>
+              </div>
+              <input id="tileStrengthSlider" type="range" min="0.00" max="1.20" step="0.02" value="0.82" />
             </div>
 
             <div id="controlnetStrengthBox" class="slider-item">
               <div class="label-row">
-                <label for="cnStrengthSlider">Độ bám hình khối (ControlNet)</label>
-                <span id="cnStrengthVal" class="val-pill">0.75</span>
+                <label for="cnStrengthSlider">Độ bám đường nét (ControlNet Canny)</label>
+                <span id="cnStrengthVal" class="val-pill">0.42</span>
               </div>
-              <input id="cnStrengthSlider" type="range" min="0.00" max="1.50" step="0.05" value="0.75" />
+              <input id="cnStrengthSlider" type="range" min="0.00" max="1.20" step="0.02" value="0.42" />
             </div>
 
             <div class="two-col">
@@ -184,11 +209,27 @@
           </div>
 
           <div class="field-group">
-            <label for="controlnetSelect">ControlNet Model (Khuyên dùng cho SketchUp)</label>
+            <label for="vaeSelect">VAE Model (Khuyên dùng vae-ft-mse-840000 cho màu &amp; nét đẹp)</label>
+            <select id="vaeSelect">
+              <option value="">-- Dùng VAE mặc định của Checkpoint --</option>
+            </select>
+            <input id="vaeManual" type="text" class="compact-mt" placeholder="VD: vae-ft-mse-840000-ema-pruned.safetensors" />
+          </div>
+
+          <div class="field-group">
+            <label for="tileCnSelect">ControlNet Tile (Giữ màu gỗ, chữ, tượng &amp; vật liệu gốc)</label>
+            <select id="tileCnSelect">
+              <option value="">-- Không dùng ControlNet Tile --</option>
+            </select>
+            <input id="tileCnManual" type="text" class="compact-mt" placeholder="VD: control_v11f1e_sd15_tile_fp16.safetensors" />
+          </div>
+
+          <div class="field-group">
+            <label for="controlnetSelect">ControlNet Canny / Edges (Giữ đường nét kiến trúc)</label>
             <select id="controlnetSelect">
               <option value="">-- Không dùng / Chưa có model --</option>
             </select>
-            <input id="controlnetManual" type="text" class="compact-mt" placeholder="VD: control_v11p_sd15_canny.pth" />
+            <input id="controlnetManual" type="text" class="compact-mt" placeholder="VD: control_v11p_sd15_canny_fp16.safetensors" />
           </div>
 
           <div class="two-col">

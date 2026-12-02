@@ -5,11 +5,21 @@ require 'fileutils'
 require 'time'
 
 module SUAiRender
-  # Captures the active SketchUp 2022 viewport cleanly at SD-friendly dimensions.
+  # Captures the active SketchUp 2022 viewport cleanly at SD-friendly dimensions,
+  # optionally hiding black edges, profiles, guides, axes, and dimensions during capture.
   module ViewportCapture
+    CLEAN_RENDER_OVERRIDES = {
+      'EdgeDisplayMode'          => 0,     # Hide black cartoon edges
+      'DrawSilhouettes'          => false, # Hide heavy profile outlines
+      'HideConstructionGeometry' => true,  # Hide dashed guide lines & guide points
+      'DisplayDims'              => false, # Hide dimension labels (e.g. 2840 mm)
+      'DisplayText'              => false, # Hide screen/callout text
+      'DisplaySketchAxes'        => false, # Hide RGB axes
+      'DisplaySectionPlanes'     => false  # Hide gray section planes
+    }.freeze
+
     module_function
 
-    # Rounds a dimension to the nearest multiple of 64 (min 256, max 2048).
     def snap_dimension(value, step = 64, min_val = 256, max_val = 2048)
       v = value.to_i
       v = min_val if v < min_val
@@ -20,7 +30,6 @@ module SUAiRender
       snapped
     end
 
-    # Computes target width & height based on user settings and active viewport ratio.
     def compute_dimensions(view, requested_width, requested_height, match_ratio)
       base_w = snap_dimension(requested_width)
       base_h = snap_dimension(requested_height)
@@ -31,7 +40,6 @@ module SUAiRender
       return [base_w, base_h] if vp_w <= 0 || vp_h <= 0
 
       ratio = vp_w / vp_h
-      # Keep total pixel budget close to requested_width * requested_height so 4GB VRAM stays safe.
       budget = [base_w, base_h].max.to_f
       if ratio >= 1.0
         target_w = snap_dimension(budget)
@@ -43,7 +51,6 @@ module SUAiRender
       [target_w, target_h]
     end
 
-    # Exports active SketchUp viewport to a PNG file and returns metadata + base64 preview.
     def capture(options = {})
       model = Sketchup.active_model
       raise 'Khong tim thay model SketchUp dang mo.' unless model
@@ -54,6 +61,7 @@ module SUAiRender
       req_w = (options['width'] || options[:width] || 768).to_i
       req_h = (options['height'] || options[:height] || 512).to_i
       match_ratio = options.key?('match_viewport_ratio') ? options['match_viewport_ratio'] : true
+      clean_capture = options.key?('clean_capture') ? options['clean_capture'] : true
 
       width, height = compute_dimensions(view, req_w, req_h, match_ratio)
 
@@ -70,7 +78,10 @@ module SUAiRender
         transparent: false
       }
 
-      ok = view.write_image(write_opts)
+      ok = with_clean_rendering(model, view, clean_capture) do
+        view.write_image(write_opts)
+      end
+
       unless ok && File.exist?(filepath) && File.size(filepath) > 0
         raise 'Khong the xuat anh tu viewport SketchUp.'
       end
@@ -85,9 +96,30 @@ module SUAiRender
         'height' => height,
         'viewport_width' => view.vpwidth,
         'viewport_height' => view.vpheight,
+        'clean_capture' => clean_capture,
         'data_url' => data_url,
         'captured_at' => Time.now.iso8601
       }
+    end
+
+    def with_clean_rendering(model, view, enabled)
+      return yield unless enabled
+
+      ro = model.rendering_options
+      saved = {}
+      CLEAN_RENDER_OVERRIDES.each do |key, val|
+        next unless ro.key?(key)
+
+        saved[key] = ro[key]
+        ro[key] = val
+      end
+      view.refresh
+      yield
+    ensure
+      if saved && !saved.empty?
+        saved.each { |key, old_val| ro[key] = old_val }
+        view.refresh
+      end
     end
   end
 end

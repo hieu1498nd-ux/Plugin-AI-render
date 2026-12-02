@@ -23,6 +23,7 @@ module SUAiRender
       stats = get_json('/system_stats')
       checkpoints = fetch_input_choices('CheckpointLoaderSimple', 'ckpt_name')
       controlnets = fetch_input_choices('ControlNetLoader', 'control_net_name')
+      vaes        = fetch_input_choices('VAELoader', 'vae_name')
       samplers    = fetch_input_choices('KSampler', 'sampler_name')
       schedulers  = fetch_input_choices('KSampler', 'scheduler')
 
@@ -48,6 +49,7 @@ module SUAiRender
         'ram_total_mb' => bytes_to_mb(system_info['ram_total']),
         'checkpoints' => checkpoints,
         'controlnets' => controlnets,
+        'vaes' => vaes,
         'samplers' => samplers.empty? ? default_samplers : samplers,
         'schedulers' => schedulers.empty? ? default_schedulers : schedulers,
         'preprocessors' => preprocessors

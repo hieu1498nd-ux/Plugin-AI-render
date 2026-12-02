@@ -89,15 +89,22 @@
 
   function collectSettings() {
     const ckpt = $('checkpointSelect').value || $('checkpointManual').value.trim();
-    const cn = $('controlnetSelect').value || $('controlnetManual').value.trim();
+    const vae  = $('vaeSelect').value || $('vaeManual').value.trim();
+    const cn   = $('controlnetSelect').value || $('controlnetManual').value.trim();
+    const tileCn = $('tileCnSelect').value || $('tileCnManual').value.trim();
     return {
       server_url: $('serverUrlInput').value.trim(),
       workflow_profile: $('profileSelect').value,
       checkpoint: ckpt,
+      vae_model: vae,
       controlnet_model: cn,
+      tile_controlnet_model: tileCn,
       controlnet_type: $('cnTypeSelect').value,
       controlnet_strength: parseFloat($('cnStrengthSlider').value),
+      tile_strength: parseFloat($('tileStrengthSlider').value),
       controlnet_end: parseFloat($('cnEndInput').value),
+      hires_fix: $('hiresFixCheck').checked,
+      clean_capture: $('cleanCaptureCheck').checked,
       preset_id: $('presetSelect').value,
       prompt: $('promptInput').value.trim(),
       negative_prompt: $('negPromptInput').value.trim(),
@@ -105,9 +112,9 @@
       height: parseInt($('heightInput').value, 10) || 512,
       match_viewport_ratio: $('matchRatioCheck').checked,
       auto_capture: $('autoCaptureCheck').checked,
-      steps: parseInt($('stepsSlider').value, 10) || 22,
-      cfg: parseFloat($('cfgSlider').value) || 7.0,
-      denoise: parseFloat($('denoiseSlider').value) || 0.65,
+      steps: parseInt($('stepsSlider').value, 10) || 24,
+      cfg: parseFloat($('cfgSlider').value) || 6.2,
+      denoise: parseFloat($('denoiseSlider').value) || 0.44,
       sampler_name: $('samplerSelect').value,
       scheduler: $('schedulerSelect').value,
       seed: parseInt($('seedInput').value, 10),
@@ -127,20 +134,26 @@
     $('heightInput').value = s.height || 512;
     $('dimBadge').textContent = `${$('widthInput').value} × ${$('heightInput').value}`;
     $('matchRatioCheck').checked = s.match_viewport_ratio !== false;
-    $('denoiseSlider').value = s.denoise || 0.65;
+    $('cleanCaptureCheck').checked = s.clean_capture !== false;
+    $('hiresFixCheck').checked = s.hires_fix !== false;
+    $('denoiseSlider').value = s.denoise !== undefined ? s.denoise : 0.44;
     $('denoiseVal').textContent = Number($('denoiseSlider').value).toFixed(2);
-    $('cnStrengthSlider').value = s.controlnet_strength || 0.75;
+    $('tileStrengthSlider').value = s.tile_strength !== undefined ? s.tile_strength : 0.82;
+    $('tileStrengthVal').textContent = Number($('tileStrengthSlider').value).toFixed(2);
+    $('cnStrengthSlider').value = s.controlnet_strength !== undefined ? s.controlnet_strength : 0.42;
     $('cnStrengthVal').textContent = Number($('cnStrengthSlider').value).toFixed(2);
-    $('cnEndInput').value = s.controlnet_end || 0.85;
-    $('stepsSlider').value = s.steps || 22;
+    $('cnEndInput').value = s.controlnet_end || 0.88;
+    $('stepsSlider').value = s.steps || 24;
     $('stepsVal').textContent = $('stepsSlider').value;
-    $('cfgSlider').value = s.cfg || 7.0;
+    $('cfgSlider').value = s.cfg || 6.2;
     $('cfgVal').textContent = Number($('cfgSlider').value).toFixed(1);
     $('seedInput').value = (s.seed !== undefined && s.seed !== null) ? s.seed : -1;
     $('cnTypeSelect').value = s.controlnet_type || 'canny';
-    $('samplerSelect').value = s.sampler_name || 'dpmpp_2m';
+    $('samplerSelect').value = s.sampler_name || 'dpmpp_2m_sde';
     $('schedulerSelect').value = s.scheduler || 'karras';
     $('checkpointManual').value = s.checkpoint || '';
+    $('vaeManual').value = s.vae_model || '';
+    $('tileCnManual').value = s.tile_controlnet_model || '';
     $('controlnetManual').value = s.controlnet_model || '';
     $('customWorkflowInput').value = s.custom_workflow_json || '';
     $('customImgNodeInput').value = s.custom_image_node_id || '';
@@ -156,7 +169,9 @@
     const id = $('profileSelect').value;
     const prof = state.profiles.find((p) => p.id === id);
     $('profileDesc').textContent = prof ? prof.description : '';
-    const usesCN = id === 'sd15_gtx1650ti_controlnet' || id === 'sdxl_remote_hq';
+    const isDual = id === 'sd15_pro_hd_dual_cn';
+    const usesCN = isDual || id === 'sd15_gtx1650ti_controlnet' || id === 'sdxl_remote_hq';
+    $('tileStrengthBox').classList.toggle('hidden', !isDual);
     $('controlnetStrengthBox').classList.toggle('hidden', !usesCN);
   }
 
@@ -289,14 +304,28 @@
             populateSelect($('checkpointSelect'), ckpts, chosenCkpt, ckpts.length ? null : '-- Không tìm thấy Checkpoint --');
             if (chosenCkpt) $('checkpointManual').value = chosenCkpt;
 
-            const curCn = $('controlnetManual').value.trim() || state.settings.controlnet_model;
+            const vaes = (payload.vaes || []).filter((v) => v !== 'pixel_space');
+            const curVae = $('vaeManual').value.trim() || state.settings.vae_model;
+            const autoVae = vaes.find((v) => v.toLowerCase().includes('ft-mse')) || vaes[0] || '';
+            const chosenVae = vaes.includes(curVae) ? curVae : autoVae;
+            populateSelect($('vaeSelect'), vaes, chosenVae, '-- Dùng VAE mặc định của Checkpoint --');
+            if (chosenVae) $('vaeManual').value = chosenVae;
+
             const cns = payload.controlnets || [];
-            const chosenCn = cns.includes(curCn) ? curCn : (cns[0] || '');
+            const curTile = $('tileCnManual').value.trim() || state.settings.tile_controlnet_model;
+            const autoTile = cns.find((c) => c.toLowerCase().includes('tile')) || '';
+            const chosenTile = cns.includes(curTile) ? curTile : autoTile;
+            populateSelect($('tileCnSelect'), cns, chosenTile, '-- Không dùng ControlNet Tile --');
+            if (chosenTile) $('tileCnManual').value = chosenTile;
+
+            const curCn = $('controlnetManual').value.trim() || state.settings.controlnet_model;
+            const autoCanny = cns.find((c) => c.toLowerCase().includes('canny')) || cns[0] || '';
+            const chosenCn = cns.includes(curCn) ? curCn : autoCanny;
             populateSelect($('controlnetSelect'), cns, chosenCn, '-- Không dùng ControlNet --');
             if (chosenCn) $('controlnetManual').value = chosenCn;
 
             if (payload.samplers && payload.samplers.length) {
-              populateSelect($('samplerSelect'), payload.samplers, state.settings.sampler_name || 'dpmpp_2m', null);
+              populateSelect($('samplerSelect'), payload.samplers, state.settings.sampler_name || 'dpmpp_2m_sde', null);
             }
             if (payload.schedulers && payload.schedulers.length) {
               populateSelect($('schedulerSelect'), payload.schedulers, state.settings.scheduler || 'karras', null);
@@ -419,11 +448,15 @@
       if (!preset) return;
       $('promptInput').value = preset.prompt;
       $('negPromptInput').value = preset.negative_prompt;
-      if (preset.denoise) {
+      if (preset.denoise !== undefined) {
         $('denoiseSlider').value = preset.denoise;
         $('denoiseVal').textContent = Number(preset.denoise).toFixed(2);
       }
-      if (preset.controlnet_strength) {
+      if (preset.tile_strength !== undefined) {
+        $('tileStrengthSlider').value = preset.tile_strength;
+        $('tileStrengthVal').textContent = Number(preset.tile_strength).toFixed(2);
+      }
+      if (preset.controlnet_strength !== undefined) {
         $('cnStrengthSlider').value = preset.controlnet_strength;
         $('cnStrengthVal').textContent = Number(preset.controlnet_strength).toFixed(2);
       }
@@ -432,10 +465,31 @@
     // Workflow profile
     $('profileSelect').addEventListener('change', updateProfileUI);
 
-    // Resolution chips
-    document.querySelectorAll('.chip').forEach((chip) => {
+    // Fidelity mode chips
+    const fidelityMap = {
+      strict:   { denoise: 0.42, tile: 0.85, canny: 0.40 },
+      balanced: { denoise: 0.54, tile: 0.72, canny: 0.50 },
+      creative: { denoise: 0.68, tile: 0.35, canny: 0.75 }
+    };
+    document.querySelectorAll('.fidelity-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
-        document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+        document.querySelectorAll('.fidelity-chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        const cfg = fidelityMap[chip.dataset.fidelity];
+        if (!cfg) return;
+        $('denoiseSlider').value = cfg.denoise;
+        $('denoiseVal').textContent = cfg.denoise.toFixed(2);
+        $('tileStrengthSlider').value = cfg.tile;
+        $('tileStrengthVal').textContent = cfg.tile.toFixed(2);
+        $('cnStrengthSlider').value = cfg.canny;
+        $('cnStrengthVal').textContent = cfg.canny.toFixed(2);
+      });
+    });
+
+    // Resolution chips
+    document.querySelectorAll('.res-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.res-chip').forEach((c) => c.classList.remove('active'));
         chip.classList.add('active');
         $('widthInput').value = chip.dataset.w;
         $('heightInput').value = chip.dataset.h;
@@ -452,6 +506,9 @@
     // Sliders
     $('denoiseSlider').addEventListener('input', (e) => {
       $('denoiseVal').textContent = Number(e.target.value).toFixed(2);
+    });
+    $('tileStrengthSlider').addEventListener('input', (e) => {
+      $('tileStrengthVal').textContent = Number(e.target.value).toFixed(2);
     });
     $('cnStrengthSlider').addEventListener('input', (e) => {
       $('cnStrengthVal').textContent = Number(e.target.value).toFixed(2);
@@ -479,6 +536,12 @@
     // Sync select <-> manual fields
     $('checkpointSelect').addEventListener('change', (e) => {
       if (e.target.value) $('checkpointManual').value = e.target.value;
+    });
+    $('vaeSelect').addEventListener('change', (e) => {
+      $('vaeManual').value = e.target.value;
+    });
+    $('tileCnSelect').addEventListener('change', (e) => {
+      $('tileCnManual').value = e.target.value;
     });
     $('controlnetSelect').addEventListener('change', (e) => {
       $('controlnetManual').value = e.target.value;
