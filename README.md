@@ -59,4 +59,4 @@ Xem hướng dẫn chi tiết tại [docs/GTX_1650TI_SETUP.md](docs/GTX_1650TI_S
 - [x] Bước 3: Xây dựng ComfyUI HTTP Client (pure Ruby) & các bộ Workflow tối ưu cho GTX 1650 Ti / Remote GPU
 - [x] Bước 4: Xây dựng giao diện `UI::HtmlDialog` (Studio UI, Before/After slider, Presets, History)
 - [x] Bước 5: Script đóng gói `.rbz`, cài tự động vào SketchUp 2022 & tài liệu tối ưu ComfyUI cho GTX 1650 Ti
-- [ ] Bước 6: Kiểm thử trên SketchUp 2022 Pro & phát hành bản hoàn chỉnh
+- [x] Bước 6: Kiểm thử trên SketchUp 2022 Pro & phát hành bản hoàn chỉnh

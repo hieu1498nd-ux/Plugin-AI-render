@@ -4,21 +4,18 @@ require 'json'
 require 'fileutils'
 
 module SUAiRender
-  # Persists user preferences in SketchUp defaults and manages local storage paths.
+  # Persists user preferences in a UTF-8 JSON file (avoids Windows Registry escaping/size limits in SketchUp).
   module Config
-    PREF_SECTION = 'SUAiRender_v1'
-    PREF_KEY     = 'settings_json'
-
     DEFAULT_SETTINGS = {
       'server_url'            => 'http://127.0.0.1:8188',
       'workflow_profile'      => 'sd15_gtx1650ti_fast',
       'checkpoint'            => '',
       'controlnet_model'      => '',
       'controlnet_type'       => 'canny',
-      'controlnet_strength'   => 0.72,
+      'controlnet_strength'   => 0.75,
       'controlnet_end'        => 0.85,
-      'prompt'                => 'photorealistic architectural photography, modern villa, natural daylight, realistic concrete glass and warm wood materials, lush landscaping, sharp focus, 8k uhd, architectural digest',
-      'negative_prompt'       => 'cartoon, sketch, anime, 3d render, plastic, blurry, low quality, distorted geometry, crooked lines, watermark, text, oversaturated, bad anatomy',
+      'prompt'                => 'photorealistic architectural exterior photography, modern contemporary house, crisp daylight, clear blue sky with soft clouds, realistic concrete glass and natural warm oak wood facade, manicured green garden, reflections on glass, architectural digest, sharp focus, ultra detailed',
+      'negative_prompt'       => 'cartoon, sketch, 3d render, clay model, blurry, distorted lines, crooked walls, low quality, oversaturated, watermark, text',
       'preset_id'             => 'modern_exterior',
       'width'                 => 768,
       'height'                => 512,
@@ -48,6 +45,10 @@ module SUAiRender
       base
     end
 
+    def settings_file
+      File.join(data_root, 'settings.json')
+    end
+
     def default_output_dir
       dir = File.join(data_root, 'renders')
       FileUtils.mkdir_p(dir)
@@ -65,13 +66,13 @@ module SUAiRender
     end
 
     def load
-      raw = Sketchup.read_default(PREF_SECTION, PREF_KEY, nil)
       saved = {}
-      if raw.is_a?(String) && !raw.empty?
+      path = settings_file
+      if File.exist?(path)
         begin
-          parsed = JSON.parse(raw)
+          parsed = JSON.parse(File.read(path, encoding: 'UTF-8'))
           saved = parsed if parsed.is_a?(Hash)
-        rescue JSON::ParserError
+        rescue StandardError
           saved = {}
         end
       end
@@ -86,7 +87,8 @@ module SUAiRender
     def save(settings_hash)
       current = load
       updated = current.merge(stringify_keys(settings_hash))
-      Sketchup.write_default(PREF_SECTION, PREF_KEY, JSON.generate(updated))
+      FileUtils.mkdir_p(File.dirname(settings_file))
+      File.write(settings_file, JSON.pretty_generate(updated), encoding: 'UTF-8')
       updated
     end
 
