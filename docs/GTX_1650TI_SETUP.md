@@ -8,6 +8,8 @@ Dòng **GTX 1650 Ti (4GB VRAM)** hoàn toàn chạy được render kiến trúc
 3. Copy file [`scripts/run_comfyui_gtx1650ti.bat`](../scripts/run_comfyui_gtx1650ti.bat) vào thư mục `ComfyUI_windows_portable` và chạy nó.
 
 > **Lưu ý quan trọng cho GTX 1650 Ti / GTX 16xx**: Luôn giữ cờ `--lowvram --fp32-vae`. Dòng GTX 16-series (kiến trúc Turing không có Tensor Core) dễ gặp lỗi ảnh đen hoàn toàn (NaN) khi decode VAE ở FP16 nếu thiếu `--fp32-vae`.
+>
+> **Khắc phục lỗi không kết nối được ComfyUI Desktop v2 (`cudaErrorNotSupported` / crash khi mở)**: ComfyUI Desktop v2 bản mới mặc định cài `torch+cu130` (đòi driver NVIDIA ≥ 580). Nếu máy dùng driver 555–570, chạy 1 lần script [`scripts/fix_comfyui_cuda124_gtx1650ti.ps1`](../scripts/fix_comfyui_cuda124_gtx1650ti.ps1) để chuyển sang PyTorch `cu124` (tương thích hoàn toàn với GTX 1650 Ti), sau đó bấm nút **Bật ComfyUI** ngay trong plugin SketchUp.
 
 ## 2. Tải Model khuyên dùng cho Kiến trúc (SD 1.5 - nhẹ 4GB VRAM)
 
