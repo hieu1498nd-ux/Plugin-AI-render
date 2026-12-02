@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Render Studio - SketchUp 2022 (ComfyUI)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">AI</div>
+        <div class="brand-text">
+          <h1>AI Render Studio</h1>
+          <span class="subtitle">SketchUp 2022 Pro · ComfyUI · 100% Miễn phí (0 Credit)</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="connBadge" class="conn-badge disconnected" title="Trang thai ket noi ComfyUI">
+          <span class="dot"></span>
+          <span id="connBadgeText">Chưa kết nối ComfyUI</span>
+        </div>
+        <button id="btnQuickCapture" class="btn btn-secondary" title="Chup khung nhin SketchUp hien tai">
+          Chụp Viewport
+        </button>
+        <button id="btnOpenFolder" class="btn btn-secondary" title="Mo thu muc luu anh render">
+          Thư mục ảnh
+        </button>
+        <button id="btnSaveAs" class="btn btn-secondary" disabled title="Luu anh ket qua thanh file PNG">
+          Lưu PNG...
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Studio Grid -->
+    <main class="studio-main">
+      <!-- Left Control Sidebar -->
+      <aside class="sidebar">
+        <nav class="tabs">
+          <button class="tab-btn active" data-tab="render">Render</button>
+          <button class="tab-btn" data-tab="server">ComfyUI &amp; Model</button>
+          <button class="tab-btn" data-tab="history">Lịch sử (<span id="historyCount">0</span>)</button>
+        </nav>
+
+        <!-- TAB 1: RENDER -->
+        <section id="tab-render" class="tab-panel active">
+          <div class="field-group">
+            <label for="presetSelect">Phong cách kiến trúc (Preset)</label>
+            <select id="presetSelect"></select>
+          </div>
+
+          <div class="field-group">
+            <label for="promptInput">Mô tả chi tiết (Prompt - nên dùng tiếng Anh cho kết quả tốt nhất)</label>
+            <textarea id="promptInput" rows="4" placeholder="photorealistic architectural photography..."></textarea>
+          </div>
+
+          <div class="field-group">
+            <label for="negPromptInput">Loại trừ (Negative Prompt)</label>
+            <textarea id="negPromptInput" rows="2" placeholder="cartoon, sketch, blurry..."></textarea>
+          </div>
+
+          <div class="field-group">
+            <label for="profileSelect">Chế độ Workflow</label>
+            <select id="profileSelect"></select>
+            <p id="profileDesc" class="hint-text"></p>
+          </div>
+
+          <div class="field-group">
+            <div class="label-row">
+              <label>Độ phân giải (Tối ưu GTX 1650 Ti: 512–768px)</label>
+              <span id="dimBadge" class="mini-badge">768 × 512</span>
+            </div>
+            <div class="res-chips">
+              <button type="button" class="chip" data-w="512" data-h="512">512² (Nhanh)</button>
+              <button type="button" class="chip" data-w="640" data-h="448">640×448</button>
+              <button type="button" class="chip active" data-w="768" data-h="512">768×512 (4GB)</button>
+              <button type="button" class="chip" data-w="768" data-h="768">768²</button>
+              <button type="button" class="chip" data-w="1024" data-h="768">1024×768 (8GB+)</button>
+            </div>
+            <div class="two-col compact-mt">
+              <div class="inline-field">
+                <span>Rộng</span>
+                <input id="widthInput" type="number" min="256" max="2048" step="64" value="768" />
+              </div>
+              <div class="inline-field">
+                <span>Cao</span>
+                <input id="heightInput" type="number" min="256" max="2048" step="64" value="512" />
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input id="matchRatioCheck" type="checkbox" checked />
+              <span>Tự khớp tỷ lệ Viewport SketchUp</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="autoCaptureCheck" type="checkbox" checked />
+              <span>Tự chụp Viewport mới mỗi lần bấm Render</span>
+            </label>
+          </div>
+
+          <div class="field-group sliders-box">
+            <div class="slider-item">
+              <div class="label-row">
+                <label for="denoiseSlider">Mức sáng tạo (Denoise)</label>
+                <span id="denoiseVal" class="val-pill">0.65</span>
+              </div>
+              <input id="denoiseSlider" type="range" min="0.10" max="1.00" step="0.01" value="0.65" />
+              <div class="range-hints"><span>Giữ sát gốc</span><span>Sáng tạo mạnh</span></div>
+            </div>
+
+            <div id="controlnetStrengthBox" class="slider-item">
+              <div class="label-row">
+                <label for="cnStrengthSlider">Độ bám hình khối (ControlNet)</label>
+                <span id="cnStrengthVal" class="val-pill">0.75</span>
+              </div>
+              <input id="cnStrengthSlider" type="range" min="0.00" max="1.50" step="0.05" value="0.75" />
+            </div>
+
+            <div class="two-col">
+              <div class="slider-item">
+                <div class="label-row">
+                  <label for="stepsSlider">Steps</label>
+                  <span id="stepsVal" class="val-pill">22</span>
+                </div>
+                <input id="stepsSlider" type="range" min="8" max="50" step="1" value="22" />
+              </div>
+              <div class="slider-item">
+                <div class="label-row">
+                  <label for="cfgSlider">CFG</label>
+                  <span id="cfgVal" class="val-pill">7.0</span>
+                </div>
+                <input id="cfgSlider" type="range" min="1.0" max="15.0" step="0.5" value="7.0" />
+              </div>
+            </div>
+
+            <div class="seed-row">
+              <label for="seedInput">Seed (-1 = Ngẫu nhiên)</label>
+              <div class="seed-controls">
+                <input id="seedInput" type="number" value="-1" />
+                <button id="btnRandomSeed" type="button" class="btn btn-mini" title="Dat ngau nhien (-1)">Ngẫu nhiên</button>
+                <button id="btnLockSeed" type="button" class="btn btn-mini" title="Giu lai seed cua anh vua render">Khóa seed</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="render-cta-bar">
+            <button id="btnRender" class="btn btn-primary btn-render">RENDER AI</button>
+            <button id="btnCancel" class="btn btn-danger hidden">HỦY</button>
+          </div>
+        </section>
+
+        <!-- TAB 2: COMFYUI & MODEL -->
+        <section id="tab-server" class="tab-panel">
+          <div class="field-group">
+            <label for="serverUrlInput">Địa chỉ ComfyUI Server</label>
+            <div class="url-row">
+              <input id="serverUrlInput" type="text" value="http://127.0.0.1:8188" placeholder="http://127.0.0.1:8188" />
+              <button id="btnTestConn" class="btn btn-primary">Kết nối</button>
+            </div>
+            <p class="hint-text">Chạy local: <code>http://127.0.0.1:8188</code> · Hoặc dán URL ComfyUI từ LAN / Colab / RunPod.</p>
+          </div>
+
+          <div id="gpuCard" class="info-card">
+            <div class="info-card-title">Trạng thái phần cứng ComfyUI</div>
+            <div id="gpuDetails" class="info-card-body">Bấm "Kết nối" để kiểm tra GPU, VRAM và tự động tải danh sách Checkpoint/ControlNet.</div>
+          </div>
+
+          <div class="field-group">
+            <label for="checkpointSelect">Checkpoint Model (SD 1.5 / SDXL)</label>
+            <select id="checkpointSelect">
+              <option value="">-- Chưa tải model (bấm Kết nối) --</option>
+            </select>
+            <input id="checkpointManual" type="text" class="compact-mt" placeholder="Hoặc gõ tên file .safetensors thủ công..." />
+          </div>
+
+          <div class="field-group">
+            <label for="controlnetSelect">ControlNet Model (Khuyên dùng cho SketchUp)</label>
+            <select id="controlnetSelect">
+              <option value="">-- Không dùng / Chưa có model --</option>
+            </select>
+            <input id="controlnetManual" type="text" class="compact-mt" placeholder="VD: control_v11p_sd15_canny.pth" />
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label for="cnTypeSelect">Bộ lọc ControlNet</label>
+              <select id="cnTypeSelect">
+                <option value="canny">Canny (Tích hợp sẵn ComfyUI)</option>
+                <option value="depth">Depth Anything (Cần Aux)</option>
+                <option value="mlsd">M-LSD Đường thẳng (Cần Aux)</option>
+                <option value="raw">Ảnh gốc trực tiếp (Raw)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="cnEndInput">ControlNet End (0.1–1.0)</label>
+              <input id="cnEndInput" type="number" min="0.1" max="1.0" step="0.05" value="0.85" />
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label for="samplerSelect">Sampler</label>
+              <select id="samplerSelect">
+                <option value="dpmpp_2m">dpmpp_2m</option>
+                <option value="dpmpp_2m_sde">dpmpp_2m_sde</option>
+                <option value="euler_ancestral">euler_ancestral</option>
+                <option value="euler">euler</option>
+                <option value="uni_pc">uni_pc</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="schedulerSelect">Scheduler</label>
+              <select id="schedulerSelect">
+                <option value="karras">karras</option>
+                <option value="normal">normal</option>
+                <option value="exponential">exponential</option>
+                <option value="sgm_uniform">sgm_uniform</option>
+                <option value="simple">simple</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="customWorkflowBox" class="field-group">
+            <label for="customWorkflowInput">Custom ComfyUI Workflow JSON (API Format)</label>
+            <textarea id="customWorkflowInput" rows="5" placeholder='Dán nội dung file workflow đã xuất bằng "Save (API Format)" từ ComfyUI...'></textarea>
+            <div class="three-col compact-mt">
+              <input id="customImgNodeInput" type="text" placeholder="LoadImage ID (tự tìm)" />
+              <input id="customPosNodeInput" type="text" placeholder="Prompt+ ID (tự tìm)" />
+              <input id="customNegNodeInput" type="text" placeholder="Prompt- ID (tự tìm)" />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <button id="btnSaveSettings" class="btn btn-secondary full-width">Lưu cấu hình</button>
+          </div>
+        </section>
+
+        <!-- TAB 3: HISTORY -->
+        <section id="tab-history" class="tab-panel">
+          <div class="history-header">
+            <span>Ảnh đã render gần đây</span>
+            <button id="btnClearHistory" class="btn btn-mini">Xóa danh sách</button>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="empty-note">Chưa có ảnh render nào.</div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Preview Stage -->
+      <section class="stage-area">
+        <div class="stage-toolbar">
+          <div class="view-modes">
+            <button class="mode-btn active" data-mode="compare">So sánh Trước / Sau</button>
+            <button class="mode-btn" data-mode="after">Chỉ ảnh AI Render</button>
+            <button class="mode-btn" data-mode="before">Chỉ Viewport SketchUp</button>
+          </div>
+          <div id="metaInfo" class="meta-info">Sẵn sàng</div>
+        </div>
+
+        <div class="canvas-wrapper">
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon">✦</div>
+            <h2>Bắt đầu Render AI cho SketchUp 2022</h2>
+            <p>1. Mở ComfyUI (khuyên dùng cờ <code>--lowvram</code> cho GTX 1650 Ti 4GB).</p>
+            <p>2. Vào tab <b>ComfyUI &amp; Model</b> → bấm <b>Kết nối</b> để chọn Checkpoint.</p>
+            <p>3. Quay lại tab <b>Render</b> → bấm <b>Chụp Viewport</b> hoặc bấm thẳng <b>RENDER AI</b>.</p>
+          </div>
+
+          <div id="compareContainer" class="compare-container hidden" style="--pos: 50%;">
+            <img id="imgBefore" class="stage-img img-before" alt="SketchUp Viewport" />
+            <img id="imgAfter" class="stage-img img-after" alt="AI Render Result" />
+            <div id="compareDivider" class="compare-divider">
+              <div class="divider-handle">◄ ►</div>
+            </div>
+            <span id="tagBefore" class="img-tag tag-left">SketchUp Viewport</span>
+            <span id="tagAfter" class="img-tag tag-right">AI Render</span>
+          </div>
+
+          <!-- Progress Overlay -->
+          <div id="progressBarWrap" class="progress-overlay hidden">
+            <div class="progress-card">
+              <div class="progress-title" id="progressMessage">Đang xử lý...</div>
+              <div class="progress-track">
+                <div class="progress-fill" id="progressFill" style="width: 10%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="toastBanner" class="toast hidden"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
